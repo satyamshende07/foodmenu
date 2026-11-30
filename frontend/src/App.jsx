@@ -7,7 +7,7 @@ import Menu from "./pages/Menu";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import AdminDashboard from "./pages/AdminDashboard";
-
+import MyProfile from "./pages/MyProfile";
 import { useState } from "react";
 import { Routes, Route, useNavigate, Link } from "react-router-dom";
 
@@ -18,15 +18,24 @@ function App() {
   const [isLoggedIn, setIsLoggedIn] = useState(
     Boolean(localStorage.getItem("token"))
   );
+  const [userRole, setUserRole] = useState(
+  localStorage.getItem("role")
+);
 
   const [cart, setCart] = useState([]);
   const [showRegister, setShowRegister] = useState(false);
+  const [showProfileMenu, setShowProfileMenu] = useState(false);
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
-    setIsLoggedIn(false);
-    setCart([]);
-  };
+  localStorage.removeItem("token");
+  localStorage.removeItem("role");
+
+  setIsLoggedIn(false);
+  setUserRole(null);
+  setCart([]);
+
+  navigate("/");
+};
 
   const increaseQuantity = (foodId) => {
     setCart((previousCart) =>
@@ -79,19 +88,56 @@ function App() {
             🛒 <span>{cart.length}</span>
           </button>
 
-          {isLoggedIn ? (
-            <button className="signup-button" onClick={handleLogout}>
-              Logout
-            </button>
-          ) : (
-            <a
-              href="/#login"
-              className="signup-button"
-              onClick={() => setShowRegister(true)}
-            >
-              Sign Up
-            </a>
-          )}
+         {isLoggedIn ? (
+  <div className="profile-menu-container">
+    <button
+      className="profile-button"
+      onClick={() => {
+        setUserRole(localStorage.getItem("role"));
+        setShowProfileMenu(!showProfileMenu);
+      }}
+    >
+      👤 Profile ▾
+    </button>
+
+    {showProfileMenu && (
+      <div className="profile-dropdown">
+        <h3>My Account</h3>
+
+        <p>
+          Role: {userRole || "USER"}
+        </p>
+        <Link
+  to="/profile"
+  onClick={() => setShowProfileMenu(false)}
+>
+  My Profile
+</Link>
+
+        {userRole === "ADMIN" && (
+          <Link
+            to="/admin"
+            onClick={() => setShowProfileMenu(false)}
+          >
+            Admin Dashboard
+          </Link>
+        )}
+
+        <button onClick={handleLogout}>
+          Logout
+        </button>
+      </div>
+    )}
+  </div>
+) : (
+  <a
+    href="/#login"
+    className="signup-button"
+    onClick={() => setShowRegister(true)}
+  >
+    Sign Up
+  </a>
+)}
         </div>
       </header>
 
@@ -104,6 +150,7 @@ function App() {
             <Home
               isLoggedIn={isLoggedIn}
               setIsLoggedIn={setIsLoggedIn}
+              setUserRole={setUserRole}
               cart={cart}
               setCart={setCart}
               showRegister={showRegister}
@@ -161,6 +208,7 @@ function App() {
           }
         />
         <Route path="/admin" element={<AdminDashboard />} />
+        <Route path="/profile" element={<MyProfile />} />
       </Routes>
     </div>
   );

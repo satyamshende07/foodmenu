@@ -72,7 +72,8 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                        .requestMatchers("/auth/**").permitAll()
+                                .requestMatchers("/auth/login", "/auth/register").permitAll()
+                                .requestMatchers("/auth/profile").authenticated()
                                 // Only ADMIN can view customer feedback
                                 .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
 

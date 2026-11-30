@@ -6,6 +6,9 @@ import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.*;
 import com.example.foodmenu.dto.LoginRequestDTO;
 import com.example.foodmenu.dto.LoginResponseDTO;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.GetMapping;
+import com.example.foodmenu.dto.UserProfileDTO;
 
 
 @RestController
@@ -30,5 +33,9 @@ public class AuthController {
     public LoginResponseDTO login(@RequestBody LoginRequestDTO request) {
 
         return authService.login(request);
+    }
+    @GetMapping("/profile")
+    public UserProfileDTO getProfile(Authentication authentication) {
+        return authService.getUserProfile(authentication.getName());
     }
 }

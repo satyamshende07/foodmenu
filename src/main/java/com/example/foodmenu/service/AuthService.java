@@ -12,6 +12,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.example.foodmenu.dto.UserProfileDTO;
 
 @Service
 public class AuthService {
@@ -26,6 +27,7 @@ public class AuthService {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
         this.jwtService = jwtService;
+
     }
 
     // User Registration
@@ -67,6 +69,17 @@ public class AuthService {
 
         String token = jwtService.generateToken(user.getUsername());
 
-        return new LoginResponseDTO(token);
+        return new LoginResponseDTO(token, user.getRole());
+    }
+    public UserProfileDTO getUserProfile(String username) {
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new RuntimeException("User not found"));
+
+        return new UserProfileDTO(
+                user.getId(),
+                user.getUsername(),
+                user.getRole()
+        );
     }
 }

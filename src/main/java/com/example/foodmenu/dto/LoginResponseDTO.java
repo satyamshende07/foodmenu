@@ -1,3 +1,4 @@
+
 package com.example.foodmenu.dto;
 
 import lombok.AllArgsConstructor;
@@ -8,4 +9,5 @@ import lombok.Getter;
 public class LoginResponseDTO {
 
     private String token;
+    private String role;
 }

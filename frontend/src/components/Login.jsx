@@ -15,6 +15,7 @@ function Login({ onLoginSuccess }) {
       const data = await loginUser(username, password);
 
       localStorage.setItem("token", data.token);
+localStorage.setItem("role", data.role.toUpperCase());
 
       setMessage("Login successful!");
       onLoginSuccess();

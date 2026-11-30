@@ -7,6 +7,7 @@ import heroFood from "../assets/hero-food.png";
 function Home({
   isLoggedIn,
   setIsLoggedIn,
+   setUserRole,
   cart,
   setCart,
   showRegister,
@@ -97,8 +98,11 @@ function Home({
               />
             ) : (
               <Login
-                onLoginSuccess={() => setIsLoggedIn(true)}
-              />
+  onLoginSuccess={() => {
+    setIsLoggedIn(true);
+    setUserRole(localStorage.getItem("role")?.toUpperCase());
+  }}
+/>
             )}
           </div>
         </section>
