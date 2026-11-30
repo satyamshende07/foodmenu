@@ -18,10 +18,21 @@ public class ComplaintService {
 
     public Complaint addComplaint(Complaint complaint) {
         complaint.setCreatedAt(LocalDateTime.now());
+        if (complaint.getStatus() == null || complaint.getStatus().isBlank()) {
+            complaint.setStatus("PENDING");
+        }
         return complaintRepository.save(complaint);
     }
 
     public List<Complaint> getAllComplaints() {
         return complaintRepository.findAll();
+    }
+    public Complaint updateComplaintStatus(String id, String status) {
+        Complaint complaint = complaintRepository.findById(id)
+                .orElseThrow(() -> new RuntimeException("Complaint not found"));
+
+        complaint.setStatus(status);
+
+        return complaintRepository.save(complaint);
     }
 }

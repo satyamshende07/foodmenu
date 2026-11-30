@@ -37,4 +37,14 @@ public class ComplaintController {
                 complaintService.getAllComplaints()
         );
     }
+    @PutMapping("/{id}/status")
+    public ResponseEntity<Complaint> updateComplaintStatus(
+            @PathVariable String id,
+            @RequestParam String status) {
+
+        Complaint updatedComplaint =
+                complaintService.updateComplaintStatus(id, status);
+
+        return ResponseEntity.ok(updatedComplaint);
+    }
 }

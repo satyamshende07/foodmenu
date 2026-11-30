@@ -73,6 +73,13 @@ public class SecurityConfig {
                 .authorizeHttpRequests(auth -> auth
 
                         .requestMatchers("/auth/**").permitAll()
+                                // Only ADMIN can view customer feedback
+                                .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
+
+// Only ADMIN can view customer complaints
+                                .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
+                                // Only ADMIN can update complaint status
+                                .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
 
                         // Both USER and ADMIN can view food
                         .requestMatchers(HttpMethod.GET, "/all-food").hasAnyRole("USER", "ADMIN")

@@ -25,5 +25,7 @@ public class Complaint {
 
     private String message;
 
+    private String status = "PENDING";
+
     private LocalDateTime createdAt;
 }
