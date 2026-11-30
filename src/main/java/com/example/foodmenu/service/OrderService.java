@@ -6,6 +6,7 @@ import com.example.foodmenu.repository.OrderRepository;
 import org.springframework.stereotype.Service;
 
 import java.time.LocalDateTime;
+import java.util.List;
 
 @Service
 public class OrderService {
@@ -19,9 +20,13 @@ public class OrderService {
     public Order placeOrder(Order order) {
 
         order.setOrderStatus("PENDING");
-
         order.setOrderDate(LocalDateTime.now());
 
         return orderRepository.save(order);
+    }
+
+    // Get all orders
+    public List<Order> getAllOrders() {
+        return orderRepository.findAll();
     }
 }
