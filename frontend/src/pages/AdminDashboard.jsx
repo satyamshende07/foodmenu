@@ -54,6 +54,28 @@ function AdminDashboard() {
         `/complaints/${id}/status?status=${newStatus}`
       );
 
+// Update order status
+const handleOrderStatusChange = async (id, newStatus) => {
+  try {
+    await api.put(
+      `/orders/${id}/status?status=${newStatus}`
+    );
+
+    setOrders((previousOrders) =>
+      previousOrders.map((order) =>
+        order.id === id
+          ? { ...order, orderStatus: newStatus }
+          : order
+      )
+    );
+
+  } catch (error) {
+    console.error("Failed to update order status:", error);
+    alert("Unable to update order status. Please try again.");
+  }
+};
+
+
       setComplaints((previousComplaints) =>
         previousComplaints.map((item) =>
           item.id === id
@@ -145,6 +167,118 @@ function AdminDashboard() {
         )}
       </div>
 
+{/* User Management */}
+<div className="admin-section">
+  <h2>User Management</h2>
+
+  {users.length === 0 ? (
+    <p>No users available.</p>
+  ) : (
+    <table>
+      <thead>
+        <tr>
+          <th>User ID</th>
+          <th>Username</th>
+          <th>Role</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {users.map((user) => (
+          <tr key={user.id}>
+            <td>{user.id}</td>
+            <td>{user.username}</td>
+            <td>
+              <span className={`user-role ${user.role.toLowerCase()}`}>
+                {user.role}
+              </span>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</div>
+
+{/* Order Management */}
+<div className="admin-section">
+  <h2>Order Management</h2>
+
+  {orders.length === 0 ? (
+    <p>No orders available.</p>
+  ) : (
+    <table>
+      <thead>
+        <tr>
+          <th>Order ID</th>
+          <th>Customer</th>
+          <th>Food Items</th>
+          <th>Total Amount</th>
+          <th>Payment</th>
+          <th>Order Date</th>
+          <th>Status</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        {orders.map((order) => (
+          <tr key={order.id}>
+            <td>{order.id}</td>
+
+            <td>
+              <strong>{order.customerName}</strong>
+              <br />
+              {order.mobileNumber}
+            </td>
+
+            <td>
+              {order.items?.map((item, index) => (
+                <div key={index}>
+                  {item.foodName} × {item.quantity}
+                </div>
+              ))}
+            </td>
+
+            <td>₹{order.totalAmount}</td>
+
+            <td>{order.paymentMethod}</td>
+
+            <td>
+              {order.orderDate
+                ? new Date(order.orderDate).toLocaleString()
+                : "N/A"}
+            </td>
+
+            <td>
+              <select
+                className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
+                value={order.orderStatus || "PENDING"}
+                onChange={(event) =>
+                  handleOrderStatusChange(
+                    order.id,
+                    event.target.value
+                  )
+                }
+              >
+                <option value="PENDING">Pending</option>
+                <option value="CONFIRMED">Confirmed</option>
+                <option value="PREPARING">Preparing</option>
+                <option value="OUT_FOR_DELIVERY">
+                  Out for Delivery
+                </option>
+                <option value="DELIVERED">Delivered</option>
+                <option value="CANCELLED">Cancelled</option>
+              </select>
+            </td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  )}
+</div>
+
+
+
       {/* Customer Complaints */}
       <div className="admin-section">
         <h2>Customer Complaints</h2>
@@ -173,19 +307,19 @@ function AdminDashboard() {
                   <td>{item.message}</td>
 
                   <td>
-                    <select
-                      value={item.status || "PENDING"}
-                      onChange={(event) =>
-                        handleStatusChange(
-                          item.id,
-                          event.target.value
-                        )
-                      }
-                    >
-                      <option value="PENDING">Pending</option>
-                      <option value="IN_PROGRESS">In Progress</option>
-                      <option value="RESOLVED">Resolved</option>
-                    </select>
+                   
+<select
+  className={`status-select ${(item.status || "PENDING").toLowerCase()}`}
+  value={item.status || "PENDING"}
+  onChange={(event) =>
+    handleStatusChange(item.id, event.target.value)
+  }
+>
+  <option value="PENDING">Pending</option>
+  <option value="IN_PROGRESS">In Progress</option>
+  <option value="RESOLVED">Resolved</option>
+</select>
+
                   </td>
 
                   <td>

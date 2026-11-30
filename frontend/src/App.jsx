@@ -25,6 +25,8 @@ function App() {
   const [cart, setCart] = useState([]);
   const [showRegister, setShowRegister] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+  const [orders, setOrders] = useState([]);
+const [ordersLoading, setOrdersLoading] = useState(true);
 
   const handleLogout = () => {
   localStorage.removeItem("token");

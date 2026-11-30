@@ -82,6 +82,11 @@ public class SecurityConfig {
                                 // Only ADMIN can update complaint status
                                 .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
                                 .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
+                                .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
+                                .hasAnyRole("USER", "ADMIN")
+                                .requestMatchers(HttpMethod.GET, "/orders/my-orders").hasAnyRole("USER", "ADMIN")
+                                .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
 
                         // Both USER and ADMIN can view food
                         .requestMatchers(HttpMethod.GET, "/all-food").hasAnyRole("USER", "ADMIN")

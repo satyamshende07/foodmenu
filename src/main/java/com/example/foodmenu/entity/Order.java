@@ -20,6 +20,8 @@ public class Order {
     @Id
     private String id;
 
+    private String userId;
+
     private String customerName;
 
     private String mobileNumber;
