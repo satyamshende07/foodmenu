@@ -6,6 +6,7 @@ import Home from "./pages/Home";
 import Menu from "./pages/Menu";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
+import AdminDashboard from "./pages/AdminDashboard";
 
 import { useState } from "react";
 import { Routes, Route, useNavigate, Link } from "react-router-dom";
@@ -159,6 +160,7 @@ function App() {
             />
           }
         />
+        <Route path="/admin" element={<AdminDashboard />} />
       </Routes>
     </div>
   );
