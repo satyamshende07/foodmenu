@@ -3,6 +3,14 @@ import { useEffect, useState } from "react";
 import { getUserProfile } from "../services/authService";
 import api from "../services/api";
 
+const orderStages = [
+  "PENDING",
+  "CONFIRMED",
+  "PREPARING",
+  "OUT_FOR_DELIVERY",
+  "DELIVERED",
+];
+
 function MyProfile() {
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
@@ -12,6 +20,9 @@ function MyProfile() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const getOrderStageIndex = (status) => {
+    return orderStages.indexOf(status);
+  };
 
   // Fetch profile and orders
   useEffect(() => {
@@ -259,38 +270,76 @@ function MyProfile() {
                       </span>
                     </div>
                   ))}
-                </div>
+               </div>
 
-                <div className="profile-order-bottom">
+{/* Order Tracking Timeline */}
+<div className="order-tracking">
 
-                  <button
-                    type="button"
-                    className="view-order-btn"
-                    onClick={() => setSelectedOrder(order)}
-                  >
-                    View Details
-                  </button>
+  {order.orderStatus === "CANCELLED" ? (
+    <div className="tracking-cancelled">
+      ❌ Order Cancelled
+    </div>
+  ) : (
+    <div className="tracking-timeline">
+      {orderStages.map((stage, index) => {
+        const currentIndex = getOrderStageIndex(order.orderStatus);
 
-                  {["PENDING", "CONFIRMED"].includes(
-                    order.orderStatus
-                  ) && (
+        return (
+          <div
+            key={stage}
+            className={`tracking-step ${
+              index < currentIndex
+                ? "completed"
+                : index === currentIndex
+                ? "active"
+                : ""
+            }`}
+          >
+            <div className="tracking-circle">
+              {index < currentIndex ? "✓" : index + 1}
+            </div>
+
+            <span>
+              {stage.replaceAll("_", " ")}
+            </span>
+          </div>
+        );
+      })}
+    </div>
+  )}
+
+</div>
+
+<div className="profile-order-bottom">
+                  <div className="order-actions">
                     <button
                       type="button"
-                      className="cancel-order-btn"
-                      onClick={() => handleCancelOrder(order.id)}
+                      className="view-order-btn"
+                      onClick={() => setSelectedOrder(order)}
                     >
-                      Cancel Order
+                      View Details
                     </button>
-                  )}
 
-                  <span>
-                    {order.orderDate
-                      ? new Date(order.orderDate).toLocaleString()
-                      : "Date unavailable"}
-                  </span>
+                    {["PENDING", "CONFIRMED"].includes(order.orderStatus) && (
+                      <button
+                        type="button"
+                        className="cancel-order-btn"
+                        onClick={() => handleCancelOrder(order.id)}
+                      >
+                        Cancel Order
+                      </button>
+                    )}
+                  </div>
 
-                  <strong>₹{order.totalAmount}</strong>
+                  <div className="order-footer-info">
+                    <span>
+                      {order.orderDate
+                        ? new Date(order.orderDate).toLocaleString()
+                        : "Date unavailable"}
+                    </span>
 
+                    <strong>₹{order.totalAmount}</strong>
+                  </div>
                 </div>
               </div>
             ))

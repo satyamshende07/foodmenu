@@ -10,11 +10,11 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import org.springframework.security.web.AuthenticationEntryPoint;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
+
 import java.util.List;
 
 @Configuration
@@ -25,12 +25,15 @@ public class SecurityConfig {
     public SecurityConfig(JwtAuthenticationFilter jwtAuthenticationFilter) {
         this.jwtAuthenticationFilter = jwtAuthenticationFilter;
     }
+
     @Bean
     public CorsConfigurationSource corsConfigurationSource() {
 
         CorsConfiguration configuration = new CorsConfiguration();
 
-        configuration.setAllowedOrigins(List.of("http://localhost:5173"));
+        configuration.setAllowedOrigins(
+                List.of("http://localhost:5173")
+        );
 
         configuration.setAllowedMethods(
                 List.of("GET", "POST", "PUT", "DELETE", "OPTIONS")
@@ -47,16 +50,19 @@ public class SecurityConfig {
     }
 
     @Bean
-    public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
+    public SecurityFilterChain securityFilterChain(HttpSecurity http)
+            throws Exception {
 
         http
                 .csrf(csrf -> csrf.disable())
+                .cors(cors -> cors.configurationSource(corsConfigurationSource()))
                 .httpBasic(basic -> basic.disable())
                 .formLogin(form -> form.disable())
 
                 .sessionManagement(session -> session
                         .sessionCreationPolicy(SessionCreationPolicy.STATELESS)
                 )
+
                 .exceptionHandling(exception -> exception
 
                         .authenticationEntryPoint((request, response, authException) -> {
@@ -72,29 +78,44 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
-                                .requestMatchers("/auth/login", "/auth/register").permitAll()
-                                .requestMatchers("/auth/profile").authenticated()
-                                // Only ADMIN can view customer feedback
-                                .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
+                        .requestMatchers("/auth/login", "/auth/register").permitAll()
+                        .requestMatchers("/auth/profile").authenticated()
 
-// Only ADMIN can view customer complaints
-                                .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
-                                // Only ADMIN can update complaint status
-                                .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
-                                .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
-                                .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
-                                .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
-                                .hasAnyRole("USER", "ADMIN")
-                                .requestMatchers(HttpMethod.GET, "/orders/my-orders").hasAnyRole("USER", "ADMIN")
-                                .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
+                        // Reservation permissions
+                        .requestMatchers(HttpMethod.POST, "/reservations").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/reservations").hasRole("ADMIN")
+
+                        // Only ADMIN can view customer feedback
+                        .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
+
+                        // Only ADMIN can view customer complaints
+                        .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
+
+                        // Only ADMIN can update complaint status
+                        .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+
+                        .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
+
+                        .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
+                        .hasAnyRole("USER", "ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/orders/my-orders")
+                        .hasAnyRole("USER", "ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
 
                         // Both USER and ADMIN can view food
-                        .requestMatchers(HttpMethod.GET, "/all-food").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/all-food")
+                        .hasAnyRole("USER", "ADMIN")
 
                         // Only ADMIN can modify food
                         .requestMatchers(HttpMethod.POST, "/add-food").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/update-food/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/delete-food/**").hasRole("ADMIN")
+
+                        // Swagger access
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",

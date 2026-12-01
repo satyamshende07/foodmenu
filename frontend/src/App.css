@@ -2431,3 +2431,256 @@ footer h2 {
   }
 }
 
+/* Order Tracking Timeline */
+
+.order-tracking {
+  margin: 22px 0;
+  padding: 18px;
+  background: rgba(255, 255, 255, 0.03);
+  border: 1px solid rgba(212, 175, 55, 0.15);
+  border-radius: 12px;
+}
+
+.tracking-timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.tracking-step {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 9px;
+  color: #777;
+  font-size: 11px;
+}
+
+.tracking-circle {
+  width: 30px;
+  height: 30px;
+  border: 2px solid #555;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-weight: bold;
+  font-size: 12px;
+}
+
+.tracking-step.completed .tracking-circle {
+  background: #c9a227;
+  border-color: #c9a227;
+  color: #111;
+}
+
+.tracking-step.active .tracking-circle {
+  border-color: #c9a227;
+  background: rgba(201, 162, 39, 0.15);
+  color: #e5bd4f;
+  box-shadow: 0 0 10px rgba(201, 162, 39, 0.3);
+}
+
+.tracking-step.completed,
+.tracking-step.active {
+  color: #e5bd4f;
+}
+
+.tracking-step span {
+  line-height: 1.4;
+}
+
+.tracking-cancelled {
+  color: #ff6464;
+  font-weight: 600;
+  text-align: center;
+  padding: 10px;
+}
+
+@media (max-width: 600px) {
+  .tracking-timeline {
+    gap: 3px;
+  }
+
+  .tracking-step {
+    font-size: 9px;
+  }
+
+  .tracking-circle {
+    width: 25px;
+    height: 25px;
+    font-size: 10px;
+  }
+}
+
+.profile-order-bottom {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.order-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.order-footer-info {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.order-footer-info span {
+  color: #aaa;
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.order-footer-info strong {
+  color: #e5bd4f;
+  font-size: 17px;
+  white-space: nowrap;
+}
+
+
+/* ================================
+   TABLE RESERVATION SECTION
+================================ */
+
+.reservation-section {
+  padding: 90px 8%;
+  background: #15110f;
+  color: #fff;
+}
+
+.reservation-container {
+  max-width: 850px;
+  margin: 0 auto;
+  padding: 45px;
+  background: #211b17;
+  border: 1px solid rgba(212, 175, 55, 0.3);
+  border-radius: 18px;
+}
+
+.reservation-container h2 {
+  color: #e5bd4f;
+  font-size: 36px;
+  margin: 12px 0;
+}
+
+.reservation-description {
+  color: #bbb;
+  margin-bottom: 35px;
+}
+
+.reservation-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 24px;
+}
+
+.reservation-input-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+}
+
+.reservation-input-group label {
+  color: #e5bd4f;
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.reservation-input-group input,
+.reservation-input-group select,
+.reservation-input-group textarea {
+  width: 100%;
+  padding: 14px;
+  background: #15110f;
+  color: #fff;
+  border: 1px solid #55432b;
+  border-radius: 8px;
+  outline: none;
+  font-family: inherit;
+  font-size: 14px;
+}
+
+.reservation-input-group input:focus,
+.reservation-input-group select:focus,
+.reservation-input-group textarea:focus {
+  border-color: #e5bd4f;
+  box-shadow: 0 0 6px rgba(229, 189, 79, 0.2);
+}
+
+.reservation-input-group textarea {
+  resize: vertical;
+}
+
+.reservation-submit-btn {
+  grid-column: 1 / -1;
+  padding: 15px;
+  background: #a52e43;
+  color: white;
+  border: none;
+  border-radius: 30px;
+  font-size: 16px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.3s;
+}
+
+.reservation-submit-btn:hover {
+  background: #c13b53;
+  transform: translateY(-2px);
+}
+
+/* Mobile Responsive */
+
+@media (max-width: 650px) {
+  .reservation-section {
+    padding: 55px 5%;
+  }
+
+  .reservation-container {
+    padding: 25px 18px;
+  }
+
+  .reservation-container h2 {
+    font-size: 28px;
+  }
+
+  .reservation-form {
+    grid-template-columns: 1fr;
+  }
+}
+
+.reservation-message {
+  grid-column: 1 / -1;
+  padding: 14px;
+  border-radius: 8px;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.reservation-message.success {
+  background: rgba(46, 160, 67, 0.12);
+  border: 1px solid #2ea043;
+  color: #7ee787;
+}
+
+.reservation-message.error {
+  background: rgba(220, 53, 69, 0.12);
+  border: 1px solid #dc3545;
+  color: #ff7b86;
+}
+
+.reservation-submit-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
