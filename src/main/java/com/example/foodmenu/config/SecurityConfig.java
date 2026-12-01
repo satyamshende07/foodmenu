@@ -83,7 +83,10 @@ public class SecurityConfig {
 
                         // Reservation permissions
                         .requestMatchers(HttpMethod.POST, "/reservations").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/reservations/*/lookup").permitAll()
                         .requestMatchers(HttpMethod.GET, "/reservations").hasRole("ADMIN")
+                        // Only ADMIN can update reservation status
+                        .requestMatchers(HttpMethod.PUT, "/reservations/*/status").hasRole("ADMIN")
 
                         // Only ADMIN can view customer feedback
                         .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")

@@ -2,12 +2,37 @@
 import { useEffect, useState } from "react";
 import api from "../services/api";
 
+const formatReservationDate = (date) => {
+  if (!date) return "N/A";
+
+  return new Date(`${date}T00:00:00`).toLocaleDateString("en-IN", {
+    day: "2-digit",
+    month: "short",
+    year: "numeric",
+  });
+};
+
+const formatReservationTime = (time) => {
+  if (!time) return "N/A";
+
+  const [hours, minutes] = time.split(":");
+  const date = new Date();
+  date.setHours(Number(hours), Number(minutes), 0, 0);
+
+  return date.toLocaleTimeString("en-IN", {
+    hour: "numeric",
+    minute: "2-digit",
+    hour12: true,
+  });
+};
+
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [foods, setFoods] = useState([]);
   const [orders, setOrders] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [complaints, setComplaints] = useState([]);
+  const [reservations, setReservations] = useState([]);
 
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -21,13 +46,15 @@ function AdminDashboard() {
           foodsResponse,
           ordersResponse,
           feedbackResponse,
-          complaintsResponse
+          complaintsResponse,
+          reservationsResponse
         ] = await Promise.all([
           api.get("/users"),
           api.get("/all-food"),
           api.get("/orders"),
           api.get("/feedback"),
-          api.get("/complaints")
+          api.get("/complaints"),
+          api.get("/reservations")
         ]);
 
         setUsers(usersResponse.data);
@@ -35,6 +62,7 @@ function AdminDashboard() {
         setOrders(ordersResponse.data);
         setFeedback(feedbackResponse.data);
         setComplaints(complaintsResponse.data);
+        setReservations(reservationsResponse.data);
 
       } catch (error) {
         console.error("Failed to fetch admin data:", error);
@@ -54,28 +82,6 @@ function AdminDashboard() {
         `/complaints/${id}/status?status=${newStatus}`
       );
 
-// Update order status
-const handleOrderStatusChange = async (id, newStatus) => {
-  try {
-    await api.put(
-      `/orders/${id}/status?status=${newStatus}`
-    );
-
-    setOrders((previousOrders) =>
-      previousOrders.map((order) =>
-        order.id === id
-          ? { ...order, orderStatus: newStatus }
-          : order
-      )
-    );
-
-  } catch (error) {
-    console.error("Failed to update order status:", error);
-    alert("Unable to update order status. Please try again.");
-  }
-};
-
-
       setComplaints((previousComplaints) =>
         previousComplaints.map((item) =>
           item.id === id
@@ -87,6 +93,48 @@ const handleOrderStatusChange = async (id, newStatus) => {
     } catch (error) {
       console.error("Failed to update complaint status:", error);
       alert("Unable to update complaint status. Please try again.");
+    }
+  };
+
+  // Update order status
+  const handleOrderStatusChange = async (id, newStatus) => {
+    try {
+      await api.put(
+        `/orders/${id}/status?status=${newStatus}`
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === id
+            ? { ...order, orderStatus: newStatus }
+            : order
+        )
+      );
+
+    } catch (error) {
+      console.error("Failed to update order status:", error);
+      alert("Unable to update order status. Please try again.");
+    }
+  };
+
+  // Update reservation status
+  const handleReservationStatusChange = async (id, newStatus) => {
+    try {
+      await api.put(
+        `/reservations/${id}/status?status=${newStatus}`
+      );
+
+      setReservations((previousReservations) =>
+        previousReservations.map((reservation) =>
+          reservation.id === id
+            ? { ...reservation, status: newStatus }
+            : reservation
+        )
+      );
+
+    } catch (error) {
+      console.error("Failed to update reservation status:", error);
+      alert("Unable to update reservation status. Please try again.");
     }
   };
 
@@ -132,6 +180,11 @@ const handleOrderStatusChange = async (id, newStatus) => {
           <h2>{complaints.length}</h2>
         </div>
 
+        <div className="admin-card">
+          <h3>Total Reservations</h3>
+          <h2>{reservations.length}</h2>
+        </div>
+
       </div>
 
       {/* Customer Feedback */}
@@ -167,117 +220,170 @@ const handleOrderStatusChange = async (id, newStatus) => {
         )}
       </div>
 
-{/* User Management */}
-<div className="admin-section">
-  <h2>User Management</h2>
+      {/* User Management */}
+      <div className="admin-section">
+        <h2>User Management</h2>
 
-  {users.length === 0 ? (
-    <p>No users available.</p>
-  ) : (
-    <table>
-      <thead>
-        <tr>
-          <th>User ID</th>
-          <th>Username</th>
-          <th>Role</th>
-        </tr>
-      </thead>
+        {users.length === 0 ? (
+          <p>No users available.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>User ID</th>
+                <th>Username</th>
+                <th>Role</th>
+              </tr>
+            </thead>
 
-      <tbody>
-        {users.map((user) => (
-          <tr key={user.id}>
-            <td>{user.id}</td>
-            <td>{user.username}</td>
-            <td>
-              <span className={`user-role ${user.role.toLowerCase()}`}>
-                {user.role}
-              </span>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
-</div>
-
-{/* Order Management */}
-<div className="admin-section">
-  <h2>Order Management</h2>
-
-  {orders.length === 0 ? (
-    <p>No orders available.</p>
-  ) : (
-    <table>
-      <thead>
-        <tr>
-          <th>Order ID</th>
-          <th>Customer</th>
-          <th>Food Items</th>
-          <th>Total Amount</th>
-          <th>Payment</th>
-          <th>Order Date</th>
-          <th>Status</th>
-        </tr>
-      </thead>
-
-      <tbody>
-        {orders.map((order) => (
-          <tr key={order.id}>
-            <td>{order.id}</td>
-
-            <td>
-              <strong>{order.customerName}</strong>
-              <br />
-              {order.mobileNumber}
-            </td>
-
-            <td>
-              {order.items?.map((item, index) => (
-                <div key={index}>
-                  {item.foodName} × {item.quantity}
-                </div>
+            <tbody>
+              {users.map((user) => (
+                <tr key={user.id}>
+                  <td>{user.id}</td>
+                  <td>{user.username}</td>
+                  <td>
+                    <span className={`user-role ${user.role.toLowerCase()}`}>
+                      {user.role}
+                    </span>
+                  </td>
+                </tr>
               ))}
-            </td>
+            </tbody>
+          </table>
+        )}
+      </div>
 
-            <td>₹{order.totalAmount}</td>
+      {/* Order Management */}
+      <div className="admin-section">
+        <h2>Order Management</h2>
 
-            <td>{order.paymentMethod}</td>
+        {orders.length === 0 ? (
+          <p>No orders available.</p>
+        ) : (
+          <table>
+            <thead>
+              <tr>
+                <th>Order ID</th>
+                <th>Customer</th>
+                <th>Food Items</th>
+                <th>Total Amount</th>
+                <th>Payment</th>
+                <th>Order Date</th>
+                <th>Status</th>
+              </tr>
+            </thead>
 
-            <td>
-              {order.orderDate
-                ? new Date(order.orderDate).toLocaleString()
-                : "N/A"}
-            </td>
+            <tbody>
+              {orders.map((order) => (
+                <tr key={order.id}>
+                  <td>{order.id}</td>
 
-            <td>
-              <select
-                className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
-                value={order.orderStatus || "PENDING"}
-                onChange={(event) =>
-                  handleOrderStatusChange(
-                    order.id,
-                    event.target.value
-                  )
-                }
-              >
-                <option value="PENDING">Pending</option>
-                <option value="CONFIRMED">Confirmed</option>
-                <option value="PREPARING">Preparing</option>
-                <option value="OUT_FOR_DELIVERY">
-                  Out for Delivery
-                </option>
-                <option value="DELIVERED">Delivered</option>
-                <option value="CANCELLED">Cancelled</option>
-              </select>
-            </td>
-          </tr>
-        ))}
-      </tbody>
-    </table>
-  )}
-</div>
+                  <td>
+                    <strong>{order.customerName}</strong>
+                    <br />
+                    {order.mobileNumber}
+                  </td>
 
+                  <td>
+                    {order.items?.map((item, index) => (
+                      <div key={index}>
+                        {item.foodName} × {item.quantity}
+                      </div>
+                    ))}
+                  </td>
 
+                  <td>₹{order.totalAmount}</td>
+                  <td>{order.paymentMethod}</td>
+
+                  <td>
+                    {order.orderDate
+                      ? new Date(order.orderDate).toLocaleString()
+                      : "N/A"}
+                  </td>
+
+                  <td>
+                    <select
+                      className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
+                      value={order.orderStatus || "PENDING"}
+                      onChange={(event) =>
+                        handleOrderStatusChange(
+                          order.id,
+                          event.target.value
+                        )
+                      }
+                    >
+                      <option value="PENDING">Pending</option>
+                      <option value="CONFIRMED">Confirmed</option>
+                      <option value="PREPARING">Preparing</option>
+                      <option value="OUT_FOR_DELIVERY">
+                        Out for Delivery
+                      </option>
+                      <option value="DELIVERED">Delivered</option>
+                      <option value="CANCELLED">Cancelled</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
+
+      {/* Reservation Management */}
+      <div className="admin-section">
+        <h2>Table Reservation Management</h2>
+
+        {reservations.length === 0 ? (
+          <p>No reservations available.</p>
+        ) : (
+          <table className="reservation-table">
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Mobile Number</th>
+                <th>Date</th>
+                <th>Time</th>
+                <th>Guests</th>
+                <th>Special Request</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+
+            <tbody>
+              {reservations.map((reservation) => (
+                <tr key={reservation.id}>
+                  <td>{reservation.customerName}</td>
+                  <td>{reservation.mobileNumber}</td>
+                  <td>{formatReservationDate(reservation.reservationDate)}</td>
+                  <td>{formatReservationTime(reservation.reservationTime)}</td>
+                  <td>{reservation.guests}</td>
+                  <td>
+                    {reservation.specialRequest || "None"}
+                  </td>
+
+                  <td>
+                    <select
+                      className={`status-select ${(reservation.status || "PENDING").toLowerCase()}`}
+                      value={reservation.status || "PENDING"}
+                      onChange={(event) =>
+                        handleReservationStatusChange(
+                          reservation.id,
+                          event.target.value
+                        )
+                      }
+                    >
+                      <option value="PENDING">Pending</option>
+                      <option value="CONFIRMED">Confirmed</option>
+                      <option value="REJECTED">Rejected</option>
+                      <option value="COMPLETED">Completed</option>
+                    </select>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        )}
+      </div>
 
       {/* Customer Complaints */}
       <div className="admin-section">
@@ -307,19 +413,17 @@ const handleOrderStatusChange = async (id, newStatus) => {
                   <td>{item.message}</td>
 
                   <td>
-                   
-<select
-  className={`status-select ${(item.status || "PENDING").toLowerCase()}`}
-  value={item.status || "PENDING"}
-  onChange={(event) =>
-    handleStatusChange(item.id, event.target.value)
-  }
->
-  <option value="PENDING">Pending</option>
-  <option value="IN_PROGRESS">In Progress</option>
-  <option value="RESOLVED">Resolved</option>
-</select>
-
+                    <select
+                      className={`status-select ${(item.status || "PENDING").toLowerCase()}`}
+                      value={item.status || "PENDING"}
+                      onChange={(event) =>
+                        handleStatusChange(item.id, event.target.value)
+                      }
+                    >
+                      <option value="PENDING">Pending</option>
+                      <option value="IN_PROGRESS">In Progress</option>
+                      <option value="RESOLVED">Resolved</option>
+                    </select>
                   </td>
 
                   <td>

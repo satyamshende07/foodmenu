@@ -31,6 +31,7 @@ const handleReservation = async (event) => {
   const reservationData = {
     customerName: formData.get("customerName"),
     mobileNumber: formData.get("mobileNumber"),
+    email: formData.get("email"),
     reservationDate: formData.get("reservationDate"),
     reservationTime: `${formData.get("reservationTime")}:00`,
     guests: Number(formData.get("guests")),
@@ -152,6 +153,18 @@ const handleReservation = async (event) => {
                 required
               />
             </div>
+
+<div className="reservation-input-group">
+  <label htmlFor="email">Email Address</label>
+  <input
+    type="email"
+    id="email"
+    name="email"
+    placeholder="Enter your email address"
+    required
+  />
+</div>
+
 
             <div className="reservation-input-group">
               <label htmlFor="reservationDate">Reservation Date</label>

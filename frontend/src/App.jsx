@@ -10,6 +10,7 @@ import AdminDashboard from "./pages/AdminDashboard";
 import MyProfile from "./pages/MyProfile";
 import { useState } from "react";
 import { Routes, Route, useNavigate, Link } from "react-router-dom";
+import MyReservations from "./pages/MyReservations";
 
 
 function App() {
@@ -80,6 +81,7 @@ const [ordersLoading, setOrdersLoading] = useState(true);
           <Link to="/menu">Menu</Link>
           <Link to="/about">About Us</Link>
           <Link to="/contact">Contact</Link>
+          <Link to="/my-reservations">My Reservations</Link>
         </nav>
 
         <div className="nav-actions">
@@ -211,6 +213,10 @@ const [ordersLoading, setOrdersLoading] = useState(true);
         />
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/profile" element={<MyProfile />} />
+        <Route
+  path="/my-reservations"
+  element={<MyReservations />}
+/>
       </Routes>
     </div>
   );
