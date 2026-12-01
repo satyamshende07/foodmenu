@@ -253,17 +253,10 @@ const handleReservation = async (event) => {
         <p className="section-tag">OUR SPECIALITIES</p>
         <h2>Popular Dishes</h2>
 
-        {isLoggedIn ? (
-          <FoodList
-            isLoggedIn={isLoggedIn}
-            cart={cart}
-            setCart={setCart}
-          />
-        ) : (
-          <p>
-            Please log in to explore our delicious menu.
-          </p>
-        )}
+       <FoodList
+  cart={cart}
+  setCart={setCart}
+/>
       </section>
 
       {/* Login and Registration */}

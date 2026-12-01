@@ -3,6 +3,8 @@ package com.example.foodmenu.config;
 
 import com.example.foodmenu.security.JwtAuthenticationFilter;
 
+import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
@@ -10,7 +12,7 @@ import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
-import jakarta.servlet.http.HttpServletResponse;
+
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -78,53 +80,50 @@ public class SecurityConfig {
 
                 .authorizeHttpRequests(auth -> auth
 
+                        // Authentication
                         .requestMatchers("/auth/login", "/auth/register").permitAll()
                         .requestMatchers("/auth/profile").authenticated()
 
-                        // Reservation permissions
-                        .requestMatchers(HttpMethod.POST, "/reservations").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/reservations/*/lookup").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/reservations").hasRole("ADMIN")
-                        // Only ADMIN can update reservation status
-                        .requestMatchers(HttpMethod.PUT, "/reservations/*/status").hasRole("ADMIN")
+                        // Public food menu
+                        .requestMatchers(HttpMethod.GET, "/all-food").permitAll()
 
-                        // Only ADMIN can view customer feedback
-                        .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
-
-                        // Only ADMIN can view customer complaints
-                        .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
-
-                        // Only ADMIN can update complaint status
-                        .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
-
-                        .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
-
-                        .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
-
-                        .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
-                        .hasAnyRole("USER", "ADMIN")
-
-                        .requestMatchers(HttpMethod.GET, "/orders/my-orders")
-                        .hasAnyRole("USER", "ADMIN")
-
-                        .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
-
-                        // Both USER and ADMIN can view food
-                        .requestMatchers(HttpMethod.GET, "/all-food")
-                        .hasAnyRole("USER", "ADMIN")
-
-                        // Only ADMIN can modify food
+                        // Admin food management
                         .requestMatchers(HttpMethod.POST, "/add-food").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/update-food/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/delete-food/**").hasRole("ADMIN")
 
-                        // Swagger access
+                        // Reservations
+                        .requestMatchers(HttpMethod.POST, "/reservations").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/reservations/*/lookup").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/reservations").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/reservations/*/status").hasRole("ADMIN")
+
+                        // Feedback
+                        .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
+
+                        // Complaints
+                        .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
+
+                        // Users
+                        .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+
+                        // Orders
+                        .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
+                        .hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/orders/my-orders")
+                        .hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
+
+                        // Swagger
                         .requestMatchers(
                                 "/swagger-ui/**",
                                 "/swagger-ui.html",
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        // Everything else requires authentication
                         .anyRequest().authenticated()
                 )
 

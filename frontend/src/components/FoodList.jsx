@@ -1,56 +1,61 @@
 
-import {useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { getAllFood, searchFood } from "../services/foodService";
 
-function FoodList({ isLoggedIn, cart, setCart }) {
+function FoodList({ cart, setCart }) {
   const [foods, setFoods] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
   const [toastMessage, setToastMessage] = useState("");
+
   const toastTimer = useRef(null);
 
-const showToast = (foodName) => {
-  setToastMessage(`${foodName} added to cart!`);
+  // Show cart notification
+  const showToast = (foodName) => {
+    setToastMessage(`${foodName} added to cart!`);
 
-  if (toastTimer.current) {
-    clearTimeout(toastTimer.current);
-  }
-
-  toastTimer.current = setTimeout(() => {
-    setToastMessage("");
-    toastTimer.current = null;
-  }, 2000);
-};
-
-useEffect(() => {
-  return () => {
     if (toastTimer.current) {
       clearTimeout(toastTimer.current);
     }
+
+    toastTimer.current = setTimeout(() => {
+      setToastMessage("");
+      toastTimer.current = null;
+    }, 2000);
   };
-}, []);
- const addToCart = (food) => {
 
-  setCart((previousCart) => {
-    const existingItem = previousCart.find(
-      (item) => item.id === food.id
-    );
+  // Clear timer when component unmounts
+  useEffect(() => {
+    return () => {
+      if (toastTimer.current) {
+        clearTimeout(toastTimer.current);
+      }
+    };
+  }, []);
 
-    if (existingItem) {
-      return previousCart.map((item) =>
-        item.id === food.id
-          ? { ...item, quantity: item.quantity + 1 }
-          : item
+  // Add food to cart
+  const addToCart = (food) => {
+    setCart((previousCart) => {
+      const existingItem = previousCart.find(
+        (item) => item.id === food.id
       );
-    }
 
-    return [...previousCart, { ...food, quantity: 1 }];
-  });
+      if (existingItem) {
+        return previousCart.map((item) =>
+          item.id === food.id
+            ? { ...item, quantity: item.quantity + 1 }
+            : item
+        );
+      }
 
-  showToast(food.name);
-};
+      return [...previousCart, { ...food, quantity: 1 }];
+    });
 
+    showToast(food.name);
+  };
+
+  // Load all food items
   const handleLoadFoods = useCallback(async () => {
     try {
       setLoading(true);
@@ -67,115 +72,133 @@ useEffect(() => {
     } finally {
       setLoading(false);
     }
-  },[]);
+  }, []);
 
-
-const handleSearch = async () => {
-  try {
-    setLoading(true);
-    setMessage("");
-
+  // Search food items
+  const handleSearch = async () => {
     if (!searchTerm.trim()) {
       await handleLoadFoods();
       return;
     }
 
-    const data = await searchFood(searchTerm);
+    try {
+      setLoading(true);
+      setMessage("");
 
-    console.log("Search API response:", data);
+      const data = await searchFood(searchTerm.trim());
 
-    setFoods(Array.isArray(data) ? data : data.data || []);
+      console.log("Search API response:", data);
 
-  } catch (error) {
-    console.error("Search error:", error);
-    setMessage("Unable to search food items.");
-  } finally {
-    setLoading(false);
-  }
-};
+      setFoods(Array.isArray(data) ? data : data.data || []);
+    } catch (error) {
+      console.error("Search error:", error);
+      setMessage("Unable to search food items.");
+    } finally {
+      setLoading(false);
+    }
+  };
 
-
+  // Load menu automatically for every visitor
   useEffect(() => {
-  if (isLoggedIn) {
     handleLoadFoods();
-  } else {
-    setFoods([]);
-    setMessage("");
-  }
-}, [isLoggedIn, handleLoadFoods]);
+  }, [handleLoadFoods]);
 
   return (
-    <div>
+    <div className="food-menu-container">
+
+      {/* Cart Notification */}
       {toastMessage && (
-  <div className="toast-message">
-    <span className="toast-check">✓</span>
-    {toastMessage}
-  </div>
-)}
-      {!isLoggedIn && (
-  <p>Please log in to explore our delicious menu.</p>
-)}
+        <div className="toast-message">
+          <span className="toast-check">✓</span>
+          {toastMessage}
+        </div>
+      )}
 
-{isLoggedIn && message && <p>{message}</p>}
+      {/* Food Search */}
+      <div className="food-search">
+        <input
+          type="text"
+          placeholder="Search food... (e.g. Pizza)"
+          value={searchTerm}
+          onChange={(event) => setSearchTerm(event.target.value)}
+          onKeyDown={(event) => {
+            if (event.key === "Enter") {
+              handleSearch();
+            }
+          }}
+        />
 
+        <button onClick={handleSearch} disabled={loading}>
+          Search
+        </button>
+
+        <button
+          onClick={() => {
+            setSearchTerm("");
+            handleLoadFoods();
+          }}
+          disabled={loading}
+        >
+          Show All
+        </button>
+      </div>
+
+      {/* Loading */}
       {loading && <p>Loading food items...</p>}
 
+      {/* Error */}
+      {!loading && message && (
+        <p className="food-error">{message}</p>
+      )}
 
-<div className="food-search">
-  <input
-    type="text"
-    placeholder="Search food... (e.g. Pizza)"
-    value={searchTerm}
-    onChange={(event) => setSearchTerm(event.target.value)}
-  />
-
-  <button onClick={handleSearch}>
-    Search
-  </button>
-
-  <button onClick={handleLoadFoods}>
-    Show All
-  </button>
-</div>
-
-
+      {/* Empty Menu */}
       {!loading && foods.length === 0 && !message && (
         <p>No food items available.</p>
       )}
 
+      {/* Food Cards */}
       {!loading && foods.length > 0 && (
         <div className="food-grid">
-         {foods.map((food) => (
-  <div className="food-card" key={food.id}>
-    <div className="food-card-image">
-      <img
-        src={
-          {
-            "Paneer Tikka Masala": "public/images/paneer-tikka.png",
-            "Butter Chicken": "public/images/butter-chicken.png",
-            "Paneer Biryani": "public/images/paneer-biryani.png",
-            "White Sauce Pasta": "public/images/white-sauce-pasta.png",
-          }[food.name] || "/images/default-food.jpg"
-        }
-        alt={food.name}
-      />
-    </div>
 
-    <div className="food-card-content">
-      <h3>{food.name}</h3>
-      <p>{food.category}</p>
-      <h4>₹{food.price}</h4>
-     <button
-  className="add-cart-button"
-  onClick={() => addToCart(food)}
->
-  Add to Cart
-</button>
-    </div>
-  </div>
-))}
+          {foods.map((food) => (
+            <div className="food-card" key={food.id}>
+
+              <div className="food-card-image">
+                <img
+                  src={
+                    {
+                      "Paneer Tikka Masala": "/images/paneer-tikka.png",
+                      "Butter Chicken": "/images/butter-chicken.png",
+                      "Paneer Biryani": "/images/paneer-biryani.png",
+                      "White Sauce Pasta": "/images/white-sauce-pasta.png",
+                    }[food.name] || "/images/default-food.jpg"
+                  }
+                  alt={food.name}
+                  loading="lazy"
+                />
+              </div>
+
+              <div className="food-card-content">
+                <h3>{food.name}</h3>
+
+                <p>{food.category}</p>
+
+                <h4>₹{food.price}</h4>
+
+                <button
+                  className="add-cart-button"
+                  onClick={() => addToCart(food)}
+                >
+                  Add to Cart
+                </button>
+              </div>
+
+            </div>
+          ))}
+
         </div>
       )}
+
     </div>
   );
 }

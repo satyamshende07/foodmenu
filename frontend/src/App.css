@@ -2931,3 +2931,219 @@ footer h2 {
 .reservation-alternative strong {
     color: #9be0ad;
 }
+
+
+/* =================================
+   RESERVATION REJECTION MODAL
+================================= */
+
+.rejection-modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0, 0, 0, 0.78);
+  backdrop-filter: blur(6px);
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  z-index: 9999;
+  padding: 20px;
+}
+
+.rejection-modal {
+  width: 100%;
+  max-width: 500px;
+  background: #171313;
+  border: 1px solid #8b2635;
+  border-radius: 16px;
+  padding: 30px;
+  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.6);
+  animation: rejectionModalFade 0.25s ease;
+}
+
+.rejection-modal h2 {
+  color: #d4af37;
+  font-size: 25px;
+  margin-bottom: 10px;
+}
+
+.rejection-modal p {
+  color: #c5baba;
+  margin-bottom: 22px;
+  line-height: 1.5;
+}
+
+.rejection-modal .rejection-form-group {
+  margin-bottom: 18px;
+}
+
+.rejection-modal label {
+  display: block;
+  color: #f1e6d3;
+  margin-bottom: 8px;
+  font-weight: 600;
+}
+
+.rejection-modal input,
+.rejection-modal textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 1px solid #49343a;
+  border-radius: 8px;
+  background: #241c1f;
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+  box-sizing: border-box;
+}
+
+.rejection-modal input:focus,
+.rejection-modal textarea:focus {
+  border-color: #d4af37;
+  box-shadow: 0 0 0 2px rgba(212, 175, 55, 0.15);
+}
+
+.rejection-modal textarea {
+  min-height: 100px;
+  resize: vertical;
+}
+
+.rejection-modal input::placeholder,
+.rejection-modal textarea::placeholder {
+  color: #998b8b;
+}
+
+.rejection-modal-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 12px;
+  margin-top: 25px;
+}
+
+.rejection-modal-actions button {
+  padding: 11px 20px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.2s ease;
+}
+
+.rejection-cancel-btn {
+  background: transparent;
+  border: 1px solid #75666a;
+  color: #ffffff;
+}
+
+.rejection-cancel-btn:hover {
+  background: #35282c;
+}
+
+.rejection-submit-btn {
+  background: #8b2635;
+  border: 1px solid #a83b4b;
+  color: #ffffff;
+}
+
+.rejection-submit-btn:hover {
+  background: #a83243;
+}
+
+@keyframes rejectionModalFade {
+  from {
+    opacity: 0;
+    transform: translateY(15px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 550px) {
+  .rejection-modal {
+    padding: 22px;
+  }
+
+  .rejection-modal-actions {
+    flex-direction: column;
+  }
+
+  .rejection-modal-actions button {
+    width: 100%;
+  }
+}
+
+.rejection-modal-actions button:first-child {
+  background: transparent;
+  border: 1px solid #75666a;
+  color: #ffffff;
+}
+
+.rejection-modal-actions button:last-child {
+  background: #8b2635;
+  border: 1px solid #a83b4b;
+  color: #ffffff;
+}
+
+.rejection-modal-actions button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+.rejection-form-group {
+  margin-bottom: 18px;
+}
+
+
+/* Login Required Screen */
+.login-required {
+  max-width: 650px;
+  margin: 70px auto;
+  padding: 45px 35px;
+  text-align: center;
+  background: #1b1916;
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 18px;
+  box-shadow: 0 12px 35px rgba(0, 0, 0, 0.35);
+}
+
+.login-required h2 {
+  color: #f5f0e8;
+  font-family: Georgia, serif;
+  font-size: 32px;
+  margin-bottom: 15px;
+}
+
+.login-required p {
+  color: #b8afa3;
+  font-size: 16px;
+  margin-bottom: 25px;
+  line-height: 1.7;
+}
+
+.login-required button {
+  padding: 13px 30px;
+  background: #842d3a;
+  color: #f5f0e8;
+  border: 1px solid #c9a96e;
+  border-radius: 30px;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.3s ease;
+}
+
+.login-required button:hover {
+  background: #a13b4a;
+  transform: translateY(-2px);
+}
+
+@media (max-width: 600px) {
+  .login-required {
+    margin: 35px 10px;
+    padding: 35px 20px;
+  }
+
+  .login-required h2 {
+    font-size: 26px;
+  }
+}

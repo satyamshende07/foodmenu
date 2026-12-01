@@ -11,6 +11,7 @@ import MyProfile from "./pages/MyProfile";
 import { useState } from "react";
 import { Routes, Route, useNavigate, Link } from "react-router-dom";
 import MyReservations from "./pages/MyReservations";
+import Login from "./components/Login";
 
 
 function App() {
@@ -201,16 +202,39 @@ const [ordersLoading, setOrdersLoading] = useState(true);
         />
 
         {/* Checkout Page */}
-        <Route
-          path="/checkout"
-          element={
-            <Checkout
-              cart={cart}
-              onBack={() => navigate("/cart")}
-              onOrderSuccess={() => setCart([])}
-            />
-          }
-        />
+        {/* Checkout Page */}
+<Route
+  path="/checkout"
+  element={
+    isLoggedIn ? (
+      <Checkout
+        cart={cart}
+        onBack={() => navigate("/cart")}
+        onOrderSuccess={() => setCart([])}
+      />
+    ) : (
+      <div className="login-required">
+        <h2>Login Required</h2>
+        <p>Please log in to continue with checkout.</p>
+       <button onClick={() => navigate("/login")}>
+  Go to Login
+</button>
+      </div>
+    )
+  }
+/>
+<Route
+  path="/login"
+  element={
+    <Login
+      onLoginSuccess={() => {
+        setIsLoggedIn(true);
+        setUserRole(localStorage.getItem("role"));
+        navigate("/");
+      }}
+    />
+  }
+/>
         <Route path="/admin" element={<AdminDashboard />} />
         <Route path="/profile" element={<MyProfile />} />
         <Route
