@@ -47,14 +47,14 @@ function AdminDashboard() {
           ordersResponse,
           feedbackResponse,
           complaintsResponse,
-          reservationsResponse
+          reservationsResponse,
         ] = await Promise.all([
           api.get("/users"),
           api.get("/all-food"),
           api.get("/orders"),
           api.get("/feedback"),
           api.get("/complaints"),
-          api.get("/reservations")
+          api.get("/reservations"),
         ]);
 
         setUsers(usersResponse.data);
@@ -63,7 +63,6 @@ function AdminDashboard() {
         setFeedback(feedbackResponse.data);
         setComplaints(complaintsResponse.data);
         setReservations(reservationsResponse.data);
-
       } catch (error) {
         console.error("Failed to fetch admin data:", error);
         setError("Unable to load dashboard data.");
@@ -89,7 +88,6 @@ function AdminDashboard() {
             : item
         )
       );
-
     } catch (error) {
       console.error("Failed to update complaint status:", error);
       alert("Unable to update complaint status. Please try again.");
@@ -110,7 +108,6 @@ function AdminDashboard() {
             : order
         )
       );
-
     } catch (error) {
       console.error("Failed to update order status:", error);
       alert("Unable to update order status. Please try again.");
@@ -120,21 +117,83 @@ function AdminDashboard() {
   // Update reservation status
   const handleReservationStatusChange = async (id, newStatus) => {
     try {
-      await api.put(
-        `/reservations/${id}/status?status=${newStatus}`
+      const params = new URLSearchParams();
+      params.append("status", newStatus);
+
+      // Collect rejection details
+      if (newStatus === "REJECTED") {
+        const reason = window.prompt(
+          "Enter the reason for rejecting this reservation:"
+        );
+
+        if (!reason || !reason.trim()) {
+          alert("Rejection reason is required.");
+          return;
+        }
+
+        params.append("rejectionReason", reason.trim());
+
+        const suggestedDate = window.prompt(
+          "Enter alternative date (YYYY-MM-DD), or leave blank:"
+        );
+
+        if (suggestedDate === null) {
+          return;
+        }
+
+        if (suggestedDate.trim()) {
+          if (!/^\d{4}-\d{2}-\d{2}$/.test(suggestedDate.trim())) {
+            alert("Please enter the date in YYYY-MM-DD format.");
+            return;
+          }
+
+          params.append("suggestedDate", suggestedDate.trim());
+        }
+
+        const suggestedTime = window.prompt(
+          "Enter alternative time (HH:mm), or leave blank:"
+        );
+
+        if (suggestedTime === null) {
+          return;
+        }
+
+        if (suggestedTime.trim()) {
+          if (!/^([01]\d|2[0-3]):[0-5]\d$/.test(suggestedTime.trim())) {
+            alert("Please enter the time in HH:mm format.");
+            return;
+          }
+
+          params.append(
+            "suggestedTime",
+            `${suggestedTime.trim()}:00`
+          );
+        }
+      }
+
+      const response = await api.put(
+        `/reservations/${id}/status?${params.toString()}`
       );
 
       setReservations((previousReservations) =>
         previousReservations.map((reservation) =>
           reservation.id === id
-            ? { ...reservation, status: newStatus }
+            ? response.data
             : reservation
         )
       );
 
+      alert("Reservation status updated successfully.");
     } catch (error) {
-      console.error("Failed to update reservation status:", error);
-      alert("Unable to update reservation status. Please try again.");
+      console.error(
+        "Failed to update reservation status:",
+        error.response?.data || error
+      );
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to update reservation status. Please try again."
+      );
     }
   };
 
@@ -357,9 +416,7 @@ function AdminDashboard() {
                   <td>{formatReservationDate(reservation.reservationDate)}</td>
                   <td>{formatReservationTime(reservation.reservationTime)}</td>
                   <td>{reservation.guests}</td>
-                  <td>
-                    {reservation.specialRequest || "None"}
-                  </td>
+                  <td>{reservation.specialRequest || "None"}</td>
 
                   <td>
                     <select

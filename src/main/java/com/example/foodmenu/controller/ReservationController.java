@@ -6,6 +6,9 @@ import com.example.foodmenu.service.ReservationService;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.format.annotation.DateTimeFormat;
+import java.time.LocalDate;
+import java.time.LocalTime;
 
 import java.time.LocalDate;
 import java.time.LocalTime;
@@ -50,18 +53,20 @@ public class ReservationController {
             @PathVariable String id,
             @RequestParam String status,
             @RequestParam(required = false) String rejectionReason,
-            @RequestParam(required = false) String suggestedDate,
-            @RequestParam(required = false) String suggestedTime) {
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.DATE)
+            LocalDate suggestedDate,
+            @RequestParam(required = false)
+            @DateTimeFormat(iso = DateTimeFormat.ISO.TIME)
+            LocalTime suggestedTime) {
 
         Reservation updatedReservation =
                 reservationService.updateReservationStatus(
                         id,
                         status,
                         rejectionReason,
-                        suggestedDate != null && !suggestedDate.isBlank()
-                                ? LocalDate.parse(suggestedDate) : null,
-                        suggestedTime != null && !suggestedTime.isBlank()
-                                ? LocalTime.parse(suggestedTime) : null
+                        suggestedDate,
+                        suggestedTime
                 );
 
         return ResponseEntity.ok(updatedReservation);
