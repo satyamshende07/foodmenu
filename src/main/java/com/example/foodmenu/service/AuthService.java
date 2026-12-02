@@ -7,6 +7,8 @@ import com.example.foodmenu.dto.LoginResponseDTO;
 import com.example.foodmenu.entity.User;
 import com.example.foodmenu.repository.UserRepository;
 import com.example.foodmenu.security.JwtService;
+import com.example.foodmenu.dto.UpdateUsernameRequestDTO;
+import com.example.foodmenu.dto.UpdateUsernameResponseDTO;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
@@ -82,4 +84,50 @@ public class AuthService {
                 user.getRole()
         );
     }
+
+    public UpdateUsernameResponseDTO updateUsername(
+            String currentUsername,
+            UpdateUsernameRequestDTO request) {
+
+        String newUsername = request.getUsername() == null
+                ? ""
+                : request.getUsername().trim();
+
+        if (newUsername.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Username cannot be empty"
+            );
+        }
+
+        User user = userRepository.findByUsername(currentUsername)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        if (!currentUsername.equals(newUsername)
+                && userRepository.existsByUsername(newUsername)) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username already exists"
+            );
+        }
+
+        user.setUsername(newUsername);
+
+        User updatedUser = userRepository.save(user);
+
+        String newToken = jwtService.generateToken(updatedUser.getUsername());
+
+        UserProfileDTO profile = new UserProfileDTO(
+                updatedUser.getId(),
+                updatedUser.getUsername(),
+                updatedUser.getRole()
+        );
+
+        return new UpdateUsernameResponseDTO(profile, newToken);
+    }
+
 }

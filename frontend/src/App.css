@@ -3147,3 +3147,622 @@ footer h2 {
     font-size: 26px;
   }
 }
+
+
+/* Enhanced Crave & Co. Order Details Modal */
+
+.order-modal {
+  max-width: 650px;
+  max-height: 88vh;
+  padding: 32px;
+  background: #1b1916;
+  border: 1px solid #c9a96e;
+  border-radius: 20px;
+  box-shadow: 0 25px 70px rgba(0, 0, 0, 0.7);
+}
+
+.order-modal-header {
+  position: sticky;
+  top: -32px;
+  background: #1b1916;
+  padding: 8px 0 18px;
+  z-index: 2;
+}
+
+.order-modal-header h2 {
+  color: #c9a96e;
+  font-family: Georgia, serif;
+  font-size: 27px;
+}
+
+.order-modal-header button:hover {
+  color: #c9a96e;
+}
+
+.order-modal h3 {
+  color: #c9a96e;
+  font-size: 19px;
+  margin-bottom: 15px;
+}
+
+.order-modal-item {
+  padding: 15px 5px;
+  border-bottom: 1px solid rgba(201, 169, 110, 0.2);
+  color: #f5f0e8;
+}
+
+.order-modal-item strong {
+  color: #c9a96e;
+}
+
+.order-modal-total {
+  padding: 20px;
+  background: #29231d;
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 12px;
+  color: #e6c58a;
+  font-size: 23px;
+}
+
+.order-modal-close {
+  background: #842d3a;
+  color: #f5f0e8;
+  border: 1px solid #c9a96e;
+  transition: 0.3s ease;
+}
+
+.order-modal-close:hover {
+  background: #a13b4a;
+  opacity: 1;
+}
+
+@media (max-width: 600px) {
+  .order-modal {
+    padding: 22px 18px;
+    max-height: 90vh;
+  }
+
+  .order-modal-header {
+    top: -22px;
+  }
+}
+
+
+/* Order Details Popup - Information Layout */
+
+.order-modal-info {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 16px;
+  margin: 22px 0;
+}
+
+.order-modal-info > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 14px;
+  background: #29231d;
+  border: 1px solid rgba(201, 169, 110, 0.2);
+  border-radius: 10px;
+  min-width: 0;
+}
+
+.order-modal-info span {
+  color: #b8afa3;
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+}
+
+.order-modal-info strong {
+  color: #f5f0e8;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+.order-modal-header > div > span {
+  color: #c9a96e;
+  font-size: 11px;
+  letter-spacing: 2px;
+  font-weight: 700;
+}
+
+.order-modal-food {
+  margin-top: 25px;
+}
+
+.order-modal-food h3 {
+  margin-bottom: 12px;
+  color: #c9a96e;
+  font-family: Georgia, serif;
+}
+
+.order-modal-item {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 15px;
+  padding: 15px 5px;
+  border-bottom: 1px solid rgba(201, 169, 110, 0.2);
+}
+
+.order-modal-item > div {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.order-modal-item > div span {
+  color: #b8afa3;
+  font-size: 13px;
+}
+
+.order-modal-item > strong {
+  color: #c9a96e;
+  white-space: nowrap;
+}
+
+.order-modal-total {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  margin-top: 22px;
+  padding: 20px;
+  background: #29231d;
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 12px;
+  color: #e6c58a;
+  font-size: 16px;
+}
+
+.order-modal-total strong {
+  font-size: 23px;
+}
+
+@media (max-width: 600px) {
+  .order-modal-info {
+    grid-template-columns: 1fr;
+    gap: 10px;
+  }
+
+  .order-modal-info > div {
+    padding: 12px;
+  }
+
+  .order-modal-total {
+    padding: 15px;
+    font-size: 14px;
+  }
+
+  .order-modal-total strong {
+    font-size: 20px;
+  }
+}
+
+
+/* Crave & Co. - Enhanced Order History Cards */
+
+.profile-order-card {
+  background: linear-gradient(145deg, #211b16, #191512);
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 16px;
+  padding: 24px;
+  margin-bottom: 20px;
+  transition: all 0.3s ease;
+}
+
+.profile-order-card:hover {
+  border-color: #c9a96e;
+  transform: translateY(-3px);
+  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.25);
+}
+
+.profile-order-top {
+  padding-bottom: 18px;
+  border-bottom: 1px solid rgba(201, 169, 110, 0.2);
+}
+
+.profile-order-top > div span {
+  color: #b8afa3;
+  font-size: 11px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+.profile-order-top strong {
+  color: #f5f0e8;
+  font-size: 13px;
+}
+
+.profile-order-status {
+  padding: 8px 15px;
+  border-radius: 30px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+  border: 1px solid transparent;
+}
+
+.profile-order-status.pending {
+  background: #3b3020;
+  color: #e6c58a;
+  border-color: #8b713e;
+}
+
+.profile-order-status.confirmed,
+.profile-order-status.preparing,
+.profile-order-status.out_for_delivery {
+  background: #142f43;
+  color: #65c6ff;
+  border-color: #28648a;
+}
+
+.profile-order-status.delivered {
+  background: #123b2a;
+  color: #55d69e;
+  border-color: #26734f;
+}
+
+.profile-order-status.cancelled {
+  background: #421e1e;
+  color: #ff7777;
+  border-color: #963c3c;
+}
+
+.profile-order-items {
+  margin: 18px 0;
+  padding: 12px 0;
+  border-top: none;
+  border-bottom: 1px solid rgba(201, 169, 110, 0.2);
+}
+
+.profile-order-items div {
+  margin: 12px 0;
+  font-size: 14px;
+  color: #f5f0e8;
+}
+
+.profile-order-items div span:last-child {
+  color: #c9a96e;
+  font-weight: 600;
+  white-space: nowrap;
+}
+
+.profile-order-bottom {
+  margin-top: 18px;
+  padding-top: 15px;
+  border-top: 1px solid rgba(201, 169, 110, 0.15);
+}
+
+.order-actions {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.order-actions .view-order-btn,
+.order-actions .cancel-order-btn {
+  margin-top: 0;
+  min-height: 40px;
+}
+
+.order-footer-info {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 6px;
+}
+
+.order-footer-info span {
+  color: #b8afa3;
+  font-size: 11px;
+}
+
+.order-footer-info strong {
+  color: #e6c58a;
+  font-size: 21px;
+}
+
+@media (max-width: 600px) {
+  .profile-order-card {
+    padding: 16px;
+  }
+
+  .profile-order-bottom {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .order-actions {
+    width: 100%;
+  }
+
+  .order-footer-info {
+    align-items: flex-start;
+    margin-top: 10px;
+  }
+}
+
+
+/* Compact My Profile Layout */
+
+.profile-page {
+  padding: 25px 15px !important;
+}
+
+.profile-header {
+  margin-bottom: 18px !important;
+}
+
+.profile-header h1 {
+  margin: 5px 0 !important;
+}
+
+.profile-header p {
+  margin: 5px 0 !important;
+}
+
+.profile-card {
+  padding: 20px 24px !important;
+}
+
+/* Compact statistics */
+.profile-order-stats {
+  margin: 5px auto 20px !important;
+  gap: 12px !important;
+}
+
+.profile-stat-card {
+  padding: 12px 10px !important;
+  border-radius: 14px;
+}
+
+.profile-stat-card span {
+  font-size: 22px !important;
+}
+
+.profile-stat-card h3 {
+  margin: 5px 0 !important;
+  font-size: 24px !important;
+}
+
+.profile-stat-card p {
+  margin: 0 !important;
+}
+
+/* Compact profile header */
+.profile-top {
+  gap: 15px !important;
+}
+
+.profile-avatar {
+  width: 65px;
+  height: 65px;
+  min-width: 65px;
+  font-size: 22px;
+}
+
+.profile-user-info h2 {
+  margin-bottom: 6px !important;
+}
+
+.profile-divider {
+  margin: 18px 0 !important;
+}
+
+/* Compact account information */
+.profile-details-heading {
+  margin-bottom: 8px !important;
+}
+
+.profile-detail {
+  padding: 9px 0 !important;
+  gap: 12px !important;
+}
+
+.detail-icon {
+  width: 38px;
+  height: 38px;
+  min-width: 38px;
+}
+
+.profile-footer {
+  margin-top: 15px !important;
+}
+
+/* Compact order history */
+.profile-order-history {
+  margin-top: 22px !important;
+  padding-top: 16px !important;
+}
+
+.order-history-heading {
+  margin-bottom: 14px !important;
+}
+
+@media (max-width: 600px) {
+  .profile-page {
+    padding: 20px 10px !important;
+  }
+
+  .profile-card {
+    padding: 16px !important;
+  }
+
+  .profile-order-stats {
+    grid-template-columns: repeat(3, minmax(0, 1fr)) !important;
+    width: 100% !important;
+    gap: 8px !important;
+  }
+
+  .profile-stat-card {
+    padding: 12px 5px !important;
+  }
+
+  .profile-stat-card p {
+    font-size: 11px !important;
+  }
+}
+
+/* Fine-tune order card spacing */
+
+.profile-order-items {
+  margin: 10px 0;
+  padding: 6px 0;
+}
+
+.profile-order-items div {
+  margin: 6px 0;
+}
+
+.order-tracking {
+  margin: 10px 0;
+}
+
+.tracking-cancelled {
+  padding: 14px !important;
+  min-height: auto !important;
+}
+
+.profile-order-bottom {
+  margin-top: 10px;
+  padding-top: 12px;
+}
+
+.order-footer-info {
+  gap: 4px;
+}
+
+
+/* ================================
+   EDIT PROFILE
+================================ */
+
+
+/* Premium Edit Profile Button */
+
+.profile-user-info .edit-profile-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+
+  width: fit-content;
+  padding: 8px 15px;
+  margin-top: 12px;
+
+  background: transparent;
+  color: var(--premium-gold);
+
+  border: 1px solid var(--premium-gold);
+  border-radius: 7px;
+
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.3px;
+
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.profile-user-info .edit-profile-btn:hover {
+  background: var(--premium-gold);
+  color: #11100e;
+  transform: translateY(-2px);
+  box-shadow: 0 4px 12px rgba(201, 169, 110, 0.18);
+}
+
+.profile-user-info .edit-profile-btn:active {
+  transform: translateY(0);
+}
+
+
+.edit-profile-form {
+  margin: 22px 0;
+  padding: 22px;
+  background: var(--premium-card);
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 12px;
+}
+
+.edit-profile-form h3 {
+  color: var(--premium-gold);
+  margin-bottom: 18px;
+}
+
+.edit-profile-form label {
+  display: block;
+  color: var(--premium-muted);
+  margin-bottom: 8px;
+  font-size: 14px;
+}
+
+.edit-profile-form input {
+  width: 100%;
+  padding: 12px 14px;
+  background: var(--premium-bg);
+  color: var(--premium-text);
+  border: 1px solid rgba(201, 169, 110, 0.35);
+  border-radius: 8px;
+  outline: none;
+  font-size: 14px;
+}
+
+.edit-profile-form input:focus {
+  border-color: var(--premium-gold);
+  box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.12);
+}
+
+.edit-profile-actions {
+  display: flex;
+  gap: 12px;
+  margin-top: 18px;
+}
+
+.edit-profile-actions button {
+  padding: 10px 20px;
+  border-radius: 8px;
+  border: 1px solid var(--premium-gold);
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.3s ease;
+}
+
+.edit-profile-actions button:first-child {
+  background: var(--premium-burgundy);
+  color: var(--premium-text);
+}
+
+.edit-profile-actions button:last-child {
+  background: transparent;
+  color: var(--premium-gold);
+}
+
+.edit-profile-actions button:hover {
+  opacity: 0.85;
+}
+
+.edit-profile-actions button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.profile-edit-error {
+  color: #ff7777;
+  margin-top: 10px;
+  font-size: 13px;
+}
+
+.profile-success-message {
+  padding: 12px 16px;
+  margin: 18px 0;
+  background: rgba(46, 160, 90, 0.12);
+  color: #75d69a;
+  border: 1px solid rgba(46, 160, 90, 0.35);
+  border-radius: 8px;
+  font-size: 14px;
+}

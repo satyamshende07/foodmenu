@@ -9,6 +9,11 @@ import com.example.foodmenu.dto.LoginResponseDTO;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.GetMapping;
 import com.example.foodmenu.dto.UserProfileDTO;
+import com.example.foodmenu.dto.UpdateUsernameRequestDTO;
+import com.example.foodmenu.dto.UpdateUsernameResponseDTO;
+import org.springframework.http.ResponseEntity;
+import org.springframework.web.bind.annotation.PutMapping;
+import org.springframework.web.bind.annotation.RequestBody;
 
 
 @RestController
@@ -38,4 +43,19 @@ public class AuthController {
     public UserProfileDTO getProfile(Authentication authentication) {
         return authService.getUserProfile(authentication.getName());
     }
+
+    @PutMapping("/update-username")
+    public ResponseEntity<UpdateUsernameResponseDTO> updateUsername(
+            Authentication authentication,
+            @RequestBody UpdateUsernameRequestDTO request) {
+
+        UpdateUsernameResponseDTO response =
+                authService.updateUsername(
+                        authentication.getName(),
+                        request
+                );
+
+        return ResponseEntity.ok(response);
+    }
+
 }

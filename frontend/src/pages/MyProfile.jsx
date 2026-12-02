@@ -1,6 +1,9 @@
 
 import { useEffect, useState } from "react";
-import { getUserProfile } from "../services/authService";
+import {
+  getUserProfile,
+  updateUsername,
+} from "../services/authService";
 import api from "../services/api";
 
 const orderStages = [
@@ -20,6 +23,14 @@ function MyProfile() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+
+  // Edit Profile states
+  const [isEditing, setIsEditing] = useState(false);
+  const [newUsername, setNewUsername] = useState("");
+  const [profileMessage, setProfileMessage] = useState("");
+  const [profileError, setProfileError] = useState("");
+  const [savingProfile, setSavingProfile] = useState(false);
+
   const getOrderStageIndex = (status) => {
     return orderStages.indexOf(status);
   };
@@ -58,7 +69,7 @@ function MyProfile() {
     if (selectedOrder === null) return;
 
     const handleEscape = (event) => {
-      if (event.key === "Escape" || event.key === "Esc") {
+      if (event.key === "Escape") {
         event.preventDefault();
         event.stopPropagation();
         setSelectedOrder(null);
@@ -109,6 +120,53 @@ function MyProfile() {
     }
   };
 
+  // Update username
+  const handleUpdateUsername = async (event) => {
+    event.preventDefault();
+
+    setProfileMessage("");
+    setProfileError("");
+
+    const trimmedUsername = newUsername.trim();
+
+    if (!trimmedUsername) {
+      setProfileError("Username cannot be empty.");
+      return;
+    }
+
+    if (trimmedUsername === profile.username) {
+      setProfileError("Please enter a different username.");
+      return;
+    }
+
+    try {
+      setSavingProfile(true);
+
+      const response = await updateUsername(trimmedUsername);
+
+      // Save the new JWT
+      localStorage.setItem("token", response.token);
+
+      // Update profile immediately
+      setProfile(response.user);
+
+      setNewUsername("");
+      setIsEditing(false);
+      setProfileMessage("Username updated successfully!");
+
+    } catch (error) {
+      console.error("Username update failed:", error);
+
+      setProfileError(
+        error.response?.data?.message ||
+        "Unable to update username. Please try again."
+      );
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  // Loading state
   if (loading) {
     return (
       <div className="profile-status">
@@ -118,6 +176,7 @@ function MyProfile() {
     );
   }
 
+  // Error state
   if (error) {
     return <div className="profile-error">{error}</div>;
   }
@@ -183,18 +242,101 @@ function MyProfile() {
 
         {/* Profile Information */}
         <div className="profile-top">
-          <div className="profile-avatar">{initials}</div>
+
+          <div className="profile-avatar">
+            {initials}
+          </div>
 
           <div className="profile-user-info">
+
             <h2>{profile.username}</h2>
-            <span className="profile-role">
-              {profile.role}
-            </span>
+
+           
+
+            <button
+              type="button"
+              className="edit-profile-btn"
+              onClick={() => {
+                setNewUsername(profile.username);
+                setIsEditing(true);
+                setProfileMessage("");
+                setProfileError("");
+              }}
+            >
+              ✏️ Edit Profile
+            </button>
+
           </div>
+
         </div>
 
         <div className="profile-divider"></div>
 
+        {/* Success Message */}
+        {profileMessage && (
+          <div className="profile-success-message">
+            {profileMessage}
+          </div>
+        )}
+
+        {/* Edit Profile Form */}
+        {isEditing && (
+          <form
+            className="edit-profile-form"
+            onSubmit={handleUpdateUsername}
+          >
+
+            <h3>Edit Your Profile</h3>
+
+            <label htmlFor="newUsername">
+              Username
+            </label>
+
+            <input
+              id="newUsername"
+              type="text"
+              value={newUsername}
+              onChange={(event) =>
+                setNewUsername(event.target.value)
+              }
+              placeholder="Enter new username"
+              required
+            />
+
+            {profileError && (
+              <p className="profile-edit-error">
+                {profileError}
+              </p>
+            )}
+
+            <div className="edit-profile-actions">
+
+              <button
+                type="submit"
+                disabled={savingProfile}
+              >
+                {savingProfile
+                  ? "Saving..."
+                  : "Save Changes"}
+              </button>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setIsEditing(false);
+                  setNewUsername("");
+                  setProfileError("");
+                }}
+              >
+                Cancel
+              </button>
+
+            </div>
+
+          </form>
+        )}
+
+        {/* Account Information */}
         <div className="profile-details-heading">
           <h3>Account Information</h3>
           <span>Personal details</span>
@@ -202,6 +344,7 @@ function MyProfile() {
 
         <div className="profile-detail">
           <div className="detail-icon">👤</div>
+
           <div>
             <span>Username</span>
             <strong>{profile.username}</strong>
@@ -210,6 +353,7 @@ function MyProfile() {
 
         <div className="profile-detail">
           <div className="detail-icon">🛡️</div>
+
           <div>
             <span>Account Role</span>
             <strong>{profile.role}</strong>
@@ -218,8 +362,10 @@ function MyProfile() {
 
         <div className="profile-detail">
           <div className="detail-icon">🆔</div>
+
           <div>
             <span>User ID</span>
+
             <strong className="profile-user-id">
               {profile.id}
             </strong>
@@ -231,8 +377,13 @@ function MyProfile() {
 
           <div className="order-history-heading">
             <h3>My Order History</h3>
+
             <span>
-              {ordersLoading ? "Loading..." : `${totalOrders} Orders`}
+              {ordersLoading
+                ? "Loading..."
+                : `${totalOrders} ${
+                    totalOrders === 1 ? "Order" : "Orders"
+                  }`}
             </span>
           </div>
 
@@ -242,9 +393,13 @@ function MyProfile() {
             <p>You haven't placed any orders yet.</p>
           ) : (
             orders.map((order) => (
-              <div className="profile-order-card" key={order.id}>
+              <div
+                className="profile-order-card"
+                key={order.id}
+              >
 
                 <div className="profile-order-top">
+
                   <div>
                     <span>Order ID</span>
                     <strong>{order.id}</strong>
@@ -257,61 +412,77 @@ function MyProfile() {
                   >
                     {order.orderStatus?.replaceAll("_", " ")}
                   </span>
+
                 </div>
 
                 <div className="profile-order-items">
+
                   {order.items?.map((item, index) => (
                     <div key={index}>
+
                       <span>
                         {item.foodName} × {item.quantity}
                       </span>
+
                       <span>
                         ₹{item.price * item.quantity}
                       </span>
+
                     </div>
                   ))}
-               </div>
 
-{/* Order Tracking Timeline */}
-<div className="order-tracking">
+                </div>
 
-  {order.orderStatus === "CANCELLED" ? (
-    <div className="tracking-cancelled">
-      ❌ Order Cancelled
-    </div>
-  ) : (
-    <div className="tracking-timeline">
-      {orderStages.map((stage, index) => {
-        const currentIndex = getOrderStageIndex(order.orderStatus);
+                {/* Order Tracking Timeline */}
+                <div className="order-tracking">
 
-        return (
-          <div
-            key={stage}
-            className={`tracking-step ${
-              index < currentIndex
-                ? "completed"
-                : index === currentIndex
-                ? "active"
-                : ""
-            }`}
-          >
-            <div className="tracking-circle">
-              {index < currentIndex ? "✓" : index + 1}
-            </div>
+                  {order.orderStatus === "CANCELLED" ? (
+                    <div className="tracking-cancelled">
+                      ❌ Order Cancelled
+                    </div>
+                  ) : (
+                    <div className="tracking-timeline">
 
-            <span>
-              {stage.replaceAll("_", " ")}
-            </span>
-          </div>
-        );
-      })}
-    </div>
-  )}
+                      {orderStages.map((stage, index) => {
+                        const currentIndex = getOrderStageIndex(
+                          order.orderStatus
+                        );
 
-</div>
+                        return (
+                          <div
+                            key={stage}
+                            className={`tracking-step ${
+                              index < currentIndex
+                                ? "completed"
+                                : index === currentIndex
+                                ? "active"
+                                : ""
+                            }`}
+                          >
 
-<div className="profile-order-bottom">
+                            <div className="tracking-circle">
+                              {index < currentIndex
+                                ? "✓"
+                                : index + 1}
+                            </div>
+
+                            <span>
+                              {stage.replaceAll("_", " ")}
+                            </span>
+
+                          </div>
+                        );
+                      })}
+
+                    </div>
+                  )}
+
+                </div>
+
+                <div className="profile-order-bottom">
+
                   <div className="order-actions">
+
                     <button
                       type="button"
                       className="view-order-btn"
@@ -320,18 +491,24 @@ function MyProfile() {
                       View Details
                     </button>
 
-                    {["PENDING", "CONFIRMED"].includes(order.orderStatus) && (
+                    {["PENDING", "CONFIRMED"].includes(
+                      order.orderStatus
+                    ) && (
                       <button
                         type="button"
                         className="cancel-order-btn"
-                        onClick={() => handleCancelOrder(order.id)}
+                        onClick={() =>
+                          handleCancelOrder(order.id)
+                        }
                       >
                         Cancel Order
                       </button>
                     )}
+
                   </div>
 
                   <div className="order-footer-info">
+
                     <span>
                       {order.orderDate
                         ? new Date(order.orderDate).toLocaleString()
@@ -339,11 +516,15 @@ function MyProfile() {
                     </span>
 
                     <strong>₹{order.totalAmount}</strong>
+
                   </div>
+
                 </div>
+
               </div>
             ))
           )}
+
         </div>
 
         <div className="profile-footer">
@@ -359,6 +540,7 @@ function MyProfile() {
           className="order-modal-overlay"
           onClick={() => setSelectedOrder(null)}
         >
+
           <div
             className="order-modal"
             role="dialog"
@@ -367,8 +549,15 @@ function MyProfile() {
             onClick={(event) => event.stopPropagation()}
           >
 
+            {/* Modal Header */}
             <div className="order-modal-header">
-              <h2 id="order-modal-title">Order Details</h2>
+
+              <div>
+                <span>CRAVE & CO.</span>
+                <h2 id="order-modal-title">
+                  Order Details
+                </h2>
+              </div>
 
               <button
                 type="button"
@@ -377,49 +566,91 @@ function MyProfile() {
               >
                 ×
               </button>
+
             </div>
 
-            <p>
-              <strong>Order ID:</strong> {selectedOrder.id}
-            </p>
+            {/* Order Information */}
+            <div className="order-modal-info">
 
-            <p>
-              <strong>Customer:</strong> {selectedOrder.customerName}
-            </p>
+              <div>
+                <span>Order ID</span>
+                <strong>{selectedOrder.id}</strong>
+              </div>
 
-            <p>
-              <strong>Mobile:</strong> {selectedOrder.mobileNumber}
-            </p>
-
-            <p>
-              <strong>Delivery Address:</strong> {selectedOrder.address}
-            </p>
-
-            <p>
-              <strong>Payment Method:</strong> {selectedOrder.paymentMethod}
-            </p>
-
-            <p>
-              <strong>Status:</strong>{" "}
-              {selectedOrder.orderStatus?.replaceAll("_", " ")}
-            </p>
-
-            <h3>Food Items</h3>
-
-            {selectedOrder.items?.map((item, index) => (
-              <div className="order-modal-item" key={index}>
-                <span>
-                  {item.foodName} × {item.quantity}
-                </span>
+              <div>
+                <span>Order Date</span>
 
                 <strong>
-                  ₹{item.price * item.quantity}
+                  {selectedOrder.orderDate
+                    ? new Date(
+                        selectedOrder.orderDate
+                      ).toLocaleString()
+                    : "Date unavailable"}
                 </strong>
               </div>
-            ))}
 
+              <div>
+                <span>Customer</span>
+                <strong>{selectedOrder.customerName}</strong>
+              </div>
+
+              <div>
+                <span>Mobile</span>
+                <strong>{selectedOrder.mobileNumber}</strong>
+              </div>
+
+              <div>
+                <span>Delivery Address</span>
+                <strong>{selectedOrder.address}</strong>
+              </div>
+
+              <div>
+                <span>Payment Method</span>
+                <strong>{selectedOrder.paymentMethod}</strong>
+              </div>
+
+              <div>
+                <span>Order Status</span>
+
+                <strong>
+                  {selectedOrder.orderStatus?.replaceAll("_", " ")}
+                </strong>
+              </div>
+
+            </div>
+
+            {/* Food Items */}
+            <div className="order-modal-food">
+
+              <h3>Items Ordered</h3>
+
+              {selectedOrder.items?.map((item, index) => (
+                <div
+                  className="order-modal-item"
+                  key={index}
+                >
+
+                  <div>
+                    <strong>{item.foodName}</strong>
+
+                    <span>
+                      ₹{item.price} × {item.quantity}
+                    </span>
+                  </div>
+
+                  <strong>
+                    ₹{item.price * item.quantity}
+                  </strong>
+
+                </div>
+              ))}
+
+            </div>
+
+            {/* Total Amount */}
             <div className="order-modal-total">
-              Total Amount: ₹{selectedOrder.totalAmount}
+              <span>Total Amount</span>
+              <strong>₹{selectedOrder.totalAmount}</strong>
             </div>
 
             <button
@@ -431,6 +662,7 @@ function MyProfile() {
             </button>
 
           </div>
+
         </div>
       )}
 

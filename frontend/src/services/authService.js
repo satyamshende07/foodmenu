@@ -23,3 +23,11 @@ export const getUserProfile = async () => {
   const response = await api.get("/auth/profile");
   return response.data;
 };
+
+export const updateUsername = async (username) => {
+  const response = await api.put("/auth/update-username", {
+    username,
+  });
+
+  return response.data;
+};
