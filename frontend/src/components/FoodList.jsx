@@ -1,12 +1,20 @@
 
-import { useCallback, useEffect, useRef, useState } from "react";
-import { getAllFood, searchFood } from "../services/foodService";
+import {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
-function FoodList({ cart, setCart }) {
+import { getAllFood } from "../services/foodService";
+
+function FoodList({ cart, setCart, limit }) {
   const [foods, setFoods] = useState([]);
   const [message, setMessage] = useState("");
   const [loading, setLoading] = useState(false);
   const [searchTerm, setSearchTerm] = useState("");
+  const [selectedCategory, setSelectedCategory] = useState("All");
   const [toastMessage, setToastMessage] = useState("");
 
   const toastTimer = useRef(null);
@@ -74,34 +82,70 @@ function FoodList({ cart, setCart }) {
     }
   }, []);
 
-  // Search food items
-  const handleSearch = async () => {
-    if (!searchTerm.trim()) {
-      await handleLoadFoods();
-      return;
-    }
-
-    try {
-      setLoading(true);
-      setMessage("");
-
-      const data = await searchFood(searchTerm.trim());
-
-      console.log("Search API response:", data);
-
-      setFoods(Array.isArray(data) ? data : data.data || []);
-    } catch (error) {
-      console.error("Search error:", error);
-      setMessage("Unable to search food items.");
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  // Load menu automatically for every visitor
+  // Load menu automatically
   useEffect(() => {
     handleLoadFoods();
   }, [handleLoadFoods]);
+
+  // Get unique categories
+  const categories = useMemo(() => {
+    const uniqueCategories = [
+      ...new Set(
+        foods
+          .map((food) => food.category?.trim())
+          .filter(Boolean)
+      ),
+    ];
+
+    return ["All", ...uniqueCategories];
+  }, [foods]);
+
+  // Apply search and category filters
+  const filteredFoods = useMemo(() => {
+    return foods.filter((food) => {
+      const matchesSearch = food.name
+        ?.toLowerCase()
+        .includes(searchTerm.trim().toLowerCase());
+
+      const matchesCategory =
+        selectedCategory === "All" ||
+        food.category?.toLowerCase() ===
+          selectedCategory.toLowerCase();
+
+      return matchesSearch && matchesCategory;
+    });
+  }, [foods, searchTerm, selectedCategory]);
+
+  // Limit dishes when displayed on Home page
+  const displayedFoods = limit
+    ? filteredFoods.slice(0, limit)
+    : filteredFoods;
+
+  // Food image mapping
+  const foodImages = {
+    "Paneer Tikka Masala": "/images/paneer-tikka.png",
+    "Butter Chicken": "/images/butter-chicken.png",
+    "Paneer Biryani": "/images/paneer-biryani.png",
+    "White Sauce Pasta": "/images/white-sauce-pasta.png",
+
+    "Paneer Butter Masala": "/images/paneer-butter-masala.png",
+    "Chicken Biryani": "/images/chicken-biryani.png",
+    "Veg Biryani": "/images/veg-biryani.png",
+    "Dal Makhani": "/images/dal-makhani.png",
+    "Paneer Tikka": "/images/paneer-tikka.png",
+
+    "Margherita Pizza": "/images/margherita-pizza.png",
+    "Farmhouse Pizza": "/images/farmhouse-pizza.png",
+    "Alfredo Pasta": "/images/alfredo-pasta.png",
+    "Arrabbiata Pasta": "/images/arrabbiata-pasta.png",
+    "Garlic Bread": "/images/garlic-bread.png",
+
+    "Classic Veg Burger": "/images/classic-veg-burger.png",
+    "Cheese Burger": "/images/cheese-burger.png",
+    "French Fries": "/images/french-fries.png",
+    "Peri Peri Fries": "/images/peri-peri-fries.png",
+    "Veg Sandwich": "/images/veg-sandwich.png",
+  };
 
   return (
     <div className="food-menu-container">
@@ -114,34 +158,53 @@ function FoodList({ cart, setCart }) {
         </div>
       )}
 
-      {/* Food Search */}
-      <div className="food-search">
-        <input
-          type="text"
-          placeholder="Search food... (e.g. Pizza)"
-          value={searchTerm}
-          onChange={(event) => setSearchTerm(event.target.value)}
-          onKeyDown={(event) => {
-            if (event.key === "Enter") {
-              handleSearch();
-            }
-          }}
-        />
+      {/* Search and Category Filters - Menu Page Only */}
+      {!limit && (
+        <>
+          {/* Search Bar */}
+          <div className="food-search">
+            <input
+              type="text"
+              placeholder="Search food... (e.g. Pizza)"
+              value={searchTerm}
+              onChange={(event) =>
+                setSearchTerm(event.target.value)
+              }
+            />
 
-        <button onClick={handleSearch} disabled={loading}>
-          Search
-        </button>
+            {searchTerm && (
+              <button
+                onClick={() => setSearchTerm("")}
+                type="button"
+              >
+                Clear
+              </button>
+            )}
+          </div>
 
-        <button
-          onClick={() => {
-            setSearchTerm("");
-            handleLoadFoods();
-          }}
-          disabled={loading}
-        >
-          Show All
-        </button>
-      </div>
+          {/* Category Filters */}
+          {!loading && !message && foods.length > 0 && (
+            <div className="food-category-filters">
+              {categories.map((category) => (
+                <button
+                  key={category}
+                  className={
+                    selectedCategory === category
+                      ? "category-button active"
+                      : "category-button"
+                  }
+                  onClick={() =>
+                    setSelectedCategory(category)
+                  }
+                  type="button"
+                >
+                  {category}
+                </button>
+              ))}
+            </div>
+          )}
+        </>
+      )}
 
       {/* Loading */}
       {loading && <p>Loading food items...</p>}
@@ -156,22 +219,27 @@ function FoodList({ cart, setCart }) {
         <p>No food items available.</p>
       )}
 
-      {/* Food Cards */}
-      {!loading && foods.length > 0 && (
-        <div className="food-grid">
+      {/* No Search Results - Menu Page */}
+      {!limit &&
+        !loading &&
+        foods.length > 0 &&
+        filteredFoods.length === 0 && (
+          <p className="food-no-results">
+            No food items found. Try another search or category.
+          </p>
+        )}
 
-          {foods.map((food) => (
+      {/* Food Cards */}
+      {!loading && displayedFoods.length > 0 && (
+        <div className="food-grid">
+          {displayedFoods.map((food) => (
             <div className="food-card" key={food.id}>
 
               <div className="food-card-image">
                 <img
                   src={
-                    {
-                      "Paneer Tikka Masala": "/images/paneer-tikka.png",
-                      "Butter Chicken": "/images/butter-chicken.png",
-                      "Paneer Biryani": "/images/paneer-biryani.png",
-                      "White Sauce Pasta": "/images/white-sauce-pasta.png",
-                    }[food.name] || "/images/default-food.jpg"
+                    foodImages[food.name] ||
+                    "/images/paneer-butter-masala.png"
                   }
                   alt={food.name}
                   loading="lazy"
@@ -195,7 +263,6 @@ function FoodList({ cart, setCart }) {
 
             </div>
           ))}
-
         </div>
       )}
 

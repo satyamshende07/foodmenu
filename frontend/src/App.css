@@ -3766,3 +3766,76 @@ footer h2 {
   border-radius: 8px;
   font-size: 14px;
 }
+
+
+/* Food Category Filters */
+.food-category-filters {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin: 25px 0 35px;
+}
+
+.food-menu-container .food-category-filters .category-button {
+  padding: 10px 22px;
+  border: 1px solid #514536;
+  border-radius: 25px;
+  background: #1b1916;
+  color: #b8afa3;
+  font-size: 14px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.food-menu-container .food-category-filters .category-button:hover {
+  border-color: #c9a96e;
+  color: #c9a96e;
+  transform: translateY(-2px);
+}
+
+.food-menu-container .food-category-filters .category-button.active {
+  background: #842d3a;
+  border-color: #c9a96e;
+  color: #f5f0e8;
+  box-shadow: 0 3px 12px rgba(132, 45, 58, 0.25);
+}
+
+/* No Search Results */
+.food-no-results {
+  color: #b8afa3;
+  text-align: center;
+  padding: 35px 15px;
+  font-size: 16px;
+}
+
+
+/* View Full Menu Button */
+.view-full-menu {
+  display: flex;
+  justify-content: center;
+  margin: 35px 0 20px;
+}
+
+.view-menu-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 13px 30px;
+  background: #842d3a;
+  border: 1px solid #c9a96e;
+  border-radius: 6px;
+  color: #f5f0e8;
+  text-decoration: none;
+  font-size: 15px;
+  font-weight: 600;
+  transition: all 0.25s ease;
+}
+
+.view-menu-button:hover {
+  background: #a13b4a;
+  color: #ffffff;
+  transform: translateY(-2px);
+  box-shadow: 0 5px 15px rgba(132, 45, 58, 0.3);
+}
