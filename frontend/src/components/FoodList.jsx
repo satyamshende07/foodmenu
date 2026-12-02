@@ -17,7 +17,100 @@ function FoodList({ cart, setCart, limit }) {
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [toastMessage, setToastMessage] = useState("");
 
+  // Food Details Modal
+  const [selectedFood, setSelectedFood] = useState(null);
+  const [detailQuantity, setDetailQuantity] = useState(1);
+
+  // Veg Only Toggle
+  const [vegOnly, setVegOnly] = useState(false);
+
   const toastTimer = useRef(null);
+
+  // Food images
+  const foodImages = {
+    "Paneer Tikka Masala": "/images/paneer-tikka.png",
+    "Butter Chicken": "/images/butter-chicken.png",
+    "Paneer Biryani": "/images/paneer-biryani.png",
+    "White Sauce Pasta": "/images/white-sauce-pasta.png",
+
+    "Paneer Butter Masala": "/images/paneer-butter-masala.png",
+    "Chicken Biryani": "/images/chicken-biryani.png",
+    "Veg Biryani": "/images/veg-biryani.png",
+    "Dal Makhani": "/images/dal-makhani.png",
+    "Paneer Tikka": "/images/paneer-tikka.png",
+
+    "Margherita Pizza": "/images/margherita-pizza.png",
+    "Farmhouse Pizza": "/images/farmhouse-pizza.png",
+    "Alfredo Pasta": "/images/alfredo-pasta.png",
+    "Arrabbiata Pasta": "/images/arrabbiata-pasta.png",
+    "Garlic Bread": "/images/garlic-bread.png",
+
+    "Classic Veg Burger": "/images/classic-veg-burger.png",
+    "Cheese Burger": "/images/cheese-burger.png",
+    "French Fries": "/images/french-fries.png",
+    "Peri Peri Fries": "/images/peri-peri-fries.png",
+    "Veg Sandwich": "/images/veg-sandwich.png",
+  };
+
+  // Food descriptions
+  const foodDescriptions = {
+    "Paneer Butter Masala":
+      "Soft paneer cubes cooked in a rich, creamy tomato gravy with aromatic Indian spices.",
+
+    "Chicken Biryani":
+      "Fragrant basmati rice layered with flavorful chicken and traditional biryani spices.",
+
+    "Veg Biryani":
+      "A delicious combination of basmati rice, fresh vegetables and aromatic spices.",
+
+    "Dal Makhani":
+      "Slow-cooked black lentils blended with butter, cream and rich Indian spices.",
+
+    "Paneer Tikka":
+      "Marinated paneer cubes grilled with spices for a smoky and flavorful taste.",
+
+    "Margherita Pizza":
+      "Classic pizza topped with tomato sauce, mozzarella cheese and fresh herbs.",
+
+    "Farmhouse Pizza":
+      "A loaded pizza topped with fresh vegetables, cheese and delicious seasoning.",
+
+    "Alfredo Pasta":
+      "Creamy white sauce pasta prepared with cheese, herbs and rich flavors.",
+
+    "Arrabbiata Pasta":
+      "Italian pasta tossed in a spicy tomato and garlic sauce.",
+
+    "Garlic Bread":
+      "Freshly baked bread topped with garlic butter and aromatic herbs.",
+
+    "Classic Veg Burger":
+      "A crispy vegetable patty served with fresh vegetables and delicious sauces.",
+
+    "Cheese Burger":
+      "A tasty burger layered with a vegetable patty, melted cheese and sauces.",
+
+    "French Fries":
+      "Golden crispy potato fries, freshly prepared and lightly seasoned.",
+
+    "Peri Peri Fries":
+      "Crispy golden fries tossed in spicy peri peri seasoning.",
+
+    "Veg Sandwich":
+      "Freshly prepared sandwich filled with vegetables, cheese and flavorful sauces.",
+
+    "Butter Chicken":
+      "Tender chicken pieces cooked in a rich, creamy and mildly spiced tomato gravy.",
+
+    "Paneer Biryani":
+      "Aromatic basmati rice cooked with paneer, herbs and traditional biryani spices.",
+
+    "White Sauce Pasta":
+      "Creamy pasta prepared with a smooth white sauce and Italian herbs.",
+
+    "Paneer Tikka Masala":
+      "Grilled paneer pieces simmered in a flavorful Indian masala gravy.",
+  };
 
   // Show cart notification
   const showToast = (foodName) => {
@@ -63,6 +156,37 @@ function FoodList({ cart, setCart, limit }) {
     showToast(food.name);
   };
 
+  // Add selected food with chosen quantity
+  const addSelectedFoodToCart = () => {
+    if (!selectedFood) return;
+
+    setCart((previousCart) => {
+      const existingItem = previousCart.find(
+        (item) => item.id === selectedFood.id
+      );
+
+      if (existingItem) {
+        return previousCart.map((item) =>
+          item.id === selectedFood.id
+            ? {
+                ...item,
+                quantity: item.quantity + detailQuantity,
+              }
+            : item
+        );
+      }
+
+      return [
+        ...previousCart,
+        { ...selectedFood, quantity: detailQuantity },
+      ];
+    });
+
+    showToast(selectedFood.name);
+    setSelectedFood(null);
+    setDetailQuantity(1);
+  };
+
   // Load all food items
   const handleLoadFoods = useCallback(async () => {
     try {
@@ -100,7 +224,7 @@ function FoodList({ cart, setCart, limit }) {
     return ["All", ...uniqueCategories];
   }, [foods]);
 
-  // Apply search and category filters
+  // Apply search, category and veg filters
   const filteredFoods = useMemo(() => {
     return foods.filter((food) => {
       const matchesSearch = food.name
@@ -112,40 +236,24 @@ function FoodList({ cart, setCart, limit }) {
         food.category?.toLowerCase() ===
           selectedCategory.toLowerCase();
 
-      return matchesSearch && matchesCategory;
-    });
-  }, [foods, searchTerm, selectedCategory]);
+      // Veg filter applies only on Menu page
+      const matchesFoodType =
+        limit ||
+        !vegOnly ||
+        food.foodType?.toUpperCase() === "VEG";
 
-  // Limit dishes when displayed on Home page
+      return (
+        matchesSearch &&
+        matchesCategory &&
+        matchesFoodType
+      );
+    });
+  }, [foods, searchTerm, selectedCategory, vegOnly, limit]);
+
+  // Limit dishes on Home page
   const displayedFoods = limit
     ? filteredFoods.slice(0, limit)
     : filteredFoods;
-
-  // Food image mapping
-  const foodImages = {
-    "Paneer Tikka Masala": "/images/paneer-tikka.png",
-    "Butter Chicken": "/images/butter-chicken.png",
-    "Paneer Biryani": "/images/paneer-biryani.png",
-    "White Sauce Pasta": "/images/white-sauce-pasta.png",
-
-    "Paneer Butter Masala": "/images/paneer-butter-masala.png",
-    "Chicken Biryani": "/images/chicken-biryani.png",
-    "Veg Biryani": "/images/veg-biryani.png",
-    "Dal Makhani": "/images/dal-makhani.png",
-    "Paneer Tikka": "/images/paneer-tikka.png",
-
-    "Margherita Pizza": "/images/margherita-pizza.png",
-    "Farmhouse Pizza": "/images/farmhouse-pizza.png",
-    "Alfredo Pasta": "/images/alfredo-pasta.png",
-    "Arrabbiata Pasta": "/images/arrabbiata-pasta.png",
-    "Garlic Bread": "/images/garlic-bread.png",
-
-    "Classic Veg Burger": "/images/classic-veg-burger.png",
-    "Cheese Burger": "/images/cheese-burger.png",
-    "French Fries": "/images/french-fries.png",
-    "Peri Peri Fries": "/images/peri-peri-fries.png",
-    "Veg Sandwich": "/images/veg-sandwich.png",
-  };
 
   return (
     <div className="food-menu-container">
@@ -158,7 +266,7 @@ function FoodList({ cart, setCart, limit }) {
         </div>
       )}
 
-      {/* Search and Category Filters - Menu Page Only */}
+      {/* Search, Category and Veg Filters - Menu Page Only */}
       {!limit && (
         <>
           {/* Search Bar */}
@@ -203,6 +311,29 @@ function FoodList({ cart, setCart, limit }) {
               ))}
             </div>
           )}
+
+          {/* Veg Only Toggle */}
+          <div className="veg-toggle-container">
+            <div className="veg-toggle-label">
+              <span className="veg-indicator"></span>
+
+              <div>
+                <h4>Veg Only</h4>
+                <p>Show vegetarian dishes only</p>
+              </div>
+            </div>
+
+            <button
+              type="button"
+              className={`veg-toggle ${vegOnly ? "active" : ""}`}
+              role="switch"
+              aria-checked={vegOnly}
+              aria-label="Show vegetarian dishes only"
+              onClick={() => setVegOnly((previous) => !previous)}
+            >
+              <span className="veg-toggle-circle"></span>
+            </button>
+          </div>
         </>
       )}
 
@@ -219,9 +350,8 @@ function FoodList({ cart, setCart, limit }) {
         <p>No food items available.</p>
       )}
 
-      {/* No Search Results - Menu Page */}
-      {!limit &&
-        !loading &&
+      {/* No Search or Filter Results */}
+      {!loading &&
         foods.length > 0 &&
         filteredFoods.length === 0 && (
           <p className="food-no-results">
@@ -233,8 +363,14 @@ function FoodList({ cart, setCart, limit }) {
       {!loading && displayedFoods.length > 0 && (
         <div className="food-grid">
           {displayedFoods.map((food) => (
-            <div className="food-card" key={food.id}>
-
+            <div
+              className="food-card"
+              key={food.id}
+              onClick={() => {
+                setSelectedFood(food);
+                setDetailQuantity(1);
+              }}
+            >
               <div className="food-card-image">
                 <img
                   src={
@@ -254,15 +390,129 @@ function FoodList({ cart, setCart, limit }) {
                 <h4>₹{food.price}</h4>
 
                 <button
+                  className="food-details-button"
+                  type="button"
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    setSelectedFood(food);
+                    setDetailQuantity(1);
+                  }}
+                >
+                  View Details
+                </button>
+
+                <button
                   className="add-cart-button"
-                  onClick={() => addToCart(food)}
+                  onClick={(event) => {
+                    event.stopPropagation();
+                    addToCart(food);
+                  }}
                 >
                   Add to Cart
                 </button>
               </div>
-
             </div>
           ))}
+        </div>
+      )}
+
+      {/* Food Details Modal */}
+      {selectedFood && (
+        <div
+          className="food-modal-overlay"
+          onClick={() => {
+            setSelectedFood(null);
+            setDetailQuantity(1);
+          }}
+        >
+          <div
+            className="food-details-modal"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              className="food-modal-close"
+              onClick={() => {
+                setSelectedFood(null);
+                setDetailQuantity(1);
+              }}
+              type="button"
+              aria-label="Close food details"
+            >
+              ×
+            </button>
+
+            <div className="food-modal-image">
+              <img
+                src={
+                  foodImages[selectedFood.name] ||
+                  "/images/paneer-butter-masala.png"
+                }
+                alt={selectedFood.name}
+              />
+            </div>
+
+            <div className="food-modal-content">
+              <span className="food-modal-category">
+                {selectedFood.category}
+              </span>
+
+              <h2>{selectedFood.name}</h2>
+
+              <p className="food-modal-description">
+                {foodDescriptions[selectedFood.name] ||
+                  "A delicious dish prepared with fresh ingredients and flavorful spices."}
+              </p>
+
+              <h3 className="food-modal-price">
+                ₹{selectedFood.price}
+              </h3>
+
+              <div className="food-quantity-selector">
+                <span>Quantity</span>
+
+                <div className="food-quantity-controls">
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailQuantity((quantity) =>
+                        Math.max(1, quantity - 1)
+                      )
+                    }
+                    disabled={detailQuantity <= 1}
+                  >
+                    −
+                  </button>
+
+                  <span>{detailQuantity}</span>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setDetailQuantity((quantity) =>
+                        Math.min(20, quantity + 1)
+                      )
+                    }
+                    disabled={detailQuantity >= 20}
+                  >
+                    +
+                  </button>
+                </div>
+              </div>
+
+              <div className="food-modal-total">
+                Total: ₹
+                {(selectedFood.price * detailQuantity).toFixed(2)}
+              </div>
+
+              <button
+                className="food-modal-add-button"
+                onClick={addSelectedFoodToCart}
+                type="button"
+              >
+                Add {detailQuantity} to Cart
+              </button>
+            </div>
+          </div>
         </div>
       )}
 

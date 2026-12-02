@@ -26,4 +26,6 @@ public class Food {
     private double price;
 
     private String category;
+
+    private String foodType;
 }
