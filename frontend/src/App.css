@@ -4174,3 +4174,47 @@ footer h2 {
 .veg-toggle.active .veg-toggle-circle {
   transform: translateX(24px);
 }
+
+
+/* Veg / Non-Veg Food Indicators */
+
+.food-type-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 9px;
+  border-radius: 5px;
+  background: rgba(255, 255, 255, 0.04);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  margin-bottom: 10px;
+  width: fit-content;
+}
+
+.food-type-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+}
+
+.veg-dot {
+  background: #32a852;
+}
+
+.nonveg-dot {
+  background: #e04444;
+}
+
+.veg-text {
+  color: #32a852;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+
+.nonveg-text {
+  color: #e04444;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.7px;
+}
+

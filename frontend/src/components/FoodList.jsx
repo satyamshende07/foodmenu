@@ -383,9 +383,31 @@ function FoodList({ cart, setCart, limit }) {
               </div>
 
               <div className="food-card-content">
-                <h3>{food.name}</h3>
+  <div className="food-type-badge">
+    <span
+      className={
+        food.foodType?.toUpperCase() === "VEG"
+          ? "food-type-dot veg-dot"
+          : "food-type-dot nonveg-dot"
+      }
+    ></span>
 
-                <p>{food.category}</p>
+    <span
+      className={
+        food.foodType?.toUpperCase() === "VEG"
+          ? "veg-text"
+          : "nonveg-text"
+      }
+    >
+      {food.foodType?.toUpperCase() === "VEG"
+        ? "VEG"
+        : "NON-VEG"}
+    </span>
+  </div>
+
+  <h3>{food.name}</h3>
+
+  <p>{food.category}</p>
 
                 <h4>₹{food.price}</h4>
 
@@ -452,9 +474,27 @@ function FoodList({ cart, setCart, limit }) {
             </div>
 
             <div className="food-modal-content">
-              <span className="food-modal-category">
-                {selectedFood.category}
-              </span>
+              <div className="food-type-badge">
+  <span
+    className={
+      selectedFood.foodType?.toUpperCase() === "VEG"
+        ? "food-type-dot veg-dot"
+        : "food-type-dot nonveg-dot"
+    }
+  ></span>
+
+  <span
+    className={
+      selectedFood.foodType?.toUpperCase() === "VEG"
+        ? "veg-text"
+        : "nonveg-text"
+    }
+  >
+    {selectedFood.foodType?.toUpperCase() === "VEG"
+      ? "VEG"
+      : "NON-VEG"}
+  </span>
+</div>
 
               <h2>{selectedFood.name}</h2>
 
