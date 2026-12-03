@@ -6,6 +6,7 @@ import com.example.foodmenu.service.OrderService;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.example.foodmenu.dto.OrderTrackingDTO;
 
 import java.util.List;
 
@@ -44,6 +45,18 @@ public class OrderController {
     public List<Order> getMyOrders(Authentication authentication) {
 
         return orderService.getMyOrders(
+                authentication.getName()
+        );
+    }
+
+    // Track a specific order
+    @GetMapping("/{id}/track")
+    public OrderTrackingDTO trackOrder(
+            @PathVariable String id,
+            Authentication authentication) {
+
+        return orderService.trackOrder(
+                id,
                 authentication.getName()
         );
     }

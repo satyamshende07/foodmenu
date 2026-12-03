@@ -5,6 +5,7 @@ import {
   updateUsername,
 } from "../services/authService";
 import api from "../services/api";
+import { trackOrder } from "../services/orderTrackingService";
 
 const orderStages = [
   "PENDING",
@@ -23,6 +24,9 @@ function MyProfile() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  // Order Tracking
+const [trackingLoading, setTrackingLoading] = useState(false);
+const [trackingError, setTrackingError] = useState("");
 
   // Edit Profile states
   const [isEditing, setIsEditing] = useState(false);
@@ -35,6 +39,7 @@ function MyProfile() {
     return orderStages.indexOf(status);
   };
 
+ 
   // Fetch profile and orders
   useEffect(() => {
     const fetchProfile = async () => {
@@ -64,6 +69,59 @@ function MyProfile() {
     fetchOrders();
   }, []);
 
+  // Automatically refresh active order statuses every 15 seconds
+  useEffect(() => {
+    const activeOrders = orders.filter((order) =>
+      [
+        "PENDING",
+        "CONFIRMED",
+        "PREPARING",
+        "OUT_FOR_DELIVERY",
+      ].includes(order.orderStatus)
+    );
+
+    if (activeOrders.length === 0) {
+      return;
+    }
+
+    const intervalId = setInterval(async () => {
+      try {
+        const trackingUpdates = await Promise.all(
+          activeOrders.map((order) => trackOrder(order.id))
+        );
+
+        setOrders((previousOrders) =>
+          previousOrders.map((order) => {
+            const updatedOrder = trackingUpdates.find(
+              (update) => update.orderId === order.id
+            );
+
+            return updatedOrder
+              ? { ...order, ...updatedOrder }
+              : order;
+          })
+        );
+
+        setSelectedOrder((previousOrder) => {
+          if (!previousOrder) return previousOrder;
+
+          const updatedOrder = trackingUpdates.find(
+            (update) => update.orderId === previousOrder.id
+          );
+
+          return updatedOrder
+            ? { ...previousOrder, ...updatedOrder }
+            : previousOrder;
+        });
+      } catch (error) {
+        console.error("Automatic order tracking failed:", error);
+      }
+    }, 15000);
+
+    return () => clearInterval(intervalId);
+  }, [orders]);
+
+
   // Close popup with Escape key
   useEffect(() => {
     if (selectedOrder === null) return;
@@ -82,6 +140,39 @@ function MyProfile() {
       document.removeEventListener("keydown", handleEscape, true);
     };
   }, [selectedOrder]);
+
+  // Refresh tracking details for an order
+const handleTrackOrder = async (orderId) => {
+  try {
+    setTrackingLoading(true);
+    setTrackingError("");
+
+    const trackingData = await trackOrder(orderId);
+
+    setOrders((previousOrders) =>
+      previousOrders.map((order) =>
+        order.id === orderId
+          ? { ...order, ...trackingData }
+          : order
+      )
+    );
+
+    setSelectedOrder((previousOrder) =>
+      previousOrder?.id === orderId
+        ? { ...previousOrder, ...trackingData }
+        : previousOrder
+    );
+
+  } catch (error) {
+    console.error("Order tracking error:", error);
+    setTrackingError(
+      error.response?.data?.message ||
+      "Unable to refresh order tracking."
+    );
+  } finally {
+    setTrackingLoading(false);
+  }
+};
 
   // Cancel order
   const handleCancelOrder = async (orderId) => {
@@ -482,30 +573,37 @@ function MyProfile() {
                 <div className="profile-order-bottom">
 
                   <div className="order-actions">
+  <button
+    type="button"
+    className="view-order-btn"
+    onClick={() => setSelectedOrder(order)}
+  >
+    View Details
+  </button>
 
-                    <button
-                      type="button"
-                      className="view-order-btn"
-                      onClick={() => setSelectedOrder(order)}
-                    >
-                      View Details
-                    </button>
+  <button
+    type="button"
+    className="track-order-btn"
+    onClick={() => handleTrackOrder(order.id)}
+    disabled={trackingLoading}
+  >
+    {trackingLoading ? "Refreshing..." : "Track Order"}
+  </button>
 
-                    {["PENDING", "CONFIRMED"].includes(
-                      order.orderStatus
-                    ) && (
-                      <button
-                        type="button"
-                        className="cancel-order-btn"
-                        onClick={() =>
-                          handleCancelOrder(order.id)
-                        }
-                      >
-                        Cancel Order
-                      </button>
-                    )}
+  {["PENDING", "CONFIRMED"].includes(order.orderStatus) && (
+    <button
+      type="button"
+      className="cancel-order-btn"
+      onClick={() => handleCancelOrder(order.id)}
+    >
+      Cancel Order
+    </button>
+  )}
+</div>
 
-                  </div>
+{trackingError && (
+  <p className="tracking-error">{trackingError}</p>
+)}
 
                   <div className="order-footer-info">
 
