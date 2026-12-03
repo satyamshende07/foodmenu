@@ -4563,4 +4563,182 @@ footer h2 {
   }
 }
 
+/* Wishlist Heart Button */
+.food-card-image {
+  position: relative;
+}
+
+.wishlist-heart {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 5;
+  width: 40px;
+  height: 40px;
+  border: 1px solid rgba(201, 169, 110, 0.4);
+  border-radius: 50%;
+  background: rgba(17, 16, 14, 0.85);
+  color: #f5f0e8;
+  font-size: 25px;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.wishlist-heart:hover {
+  transform: scale(1.12);
+  border-color: #c9a96e;
+}
+
+.wishlist-heart.active {
+  color: #e84b5b;
+  border-color: #e84b5b;
+}
+
+.wishlist-heart:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+
+/* =================================
+   CRAVE & CO. - WISHLIST PAGE
+================================= */
+
+.wishlist-page {
+  min-height: 80vh;
+  padding: 45px 6%;
+  color: var(--premium-text);
+}
+
+.wishlist-page > h2 {
+  color: var(--premium-gold);
+  font-size: 30px;
+  margin-bottom: 10px;
+}
+
+.wishlist-page > p {
+  color: var(--premium-muted);
+  margin-bottom: 30px;
+}
+
+.wishlist-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(260px, 1fr));
+  gap: 25px;
+  margin-top: 30px;
+}
+
+.wishlist-card {
+  background: var(--premium-card);
+  border: 1px solid rgba(201, 169, 110, 0.25);
+  border-radius: 14px;
+  padding: 22px;
+  transition: transform 0.2s ease, border-color 0.2s ease;
+}
+
+.wishlist-card:hover {
+  transform: translateY(-5px);
+  border-color: var(--premium-gold);
+}
+
+.wishlist-card-info h3 {
+  color: var(--premium-text);
+  font-size: 21px;
+  margin-bottom: 8px;
+}
+
+.wishlist-card-info p {
+  color: var(--premium-muted);
+  margin-bottom: 12px;
+}
+
+.wishlist-card-info h4 {
+  color: var(--premium-gold);
+  font-size: 20px;
+  margin-bottom: 18px;
+}
+
+.wishlist-card-actions {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.wishlist-card-actions button {
+  flex: 1;
+  padding: 11px;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+  transition: 0.2s;
+}
+
+.wishlist-card-actions button:first-child {
+  background: var(--premium-burgundy);
+  color: var(--premium-text);
+  border: 1px solid var(--premium-gold);
+}
+
+.wishlist-card-actions button:first-child:hover {
+  background: var(--premium-burgundy-hover);
+}
+
+.wishlist-card-actions button:last-child {
+  background: transparent;
+  color: #e84b5b;
+  border: 1px solid #e84b5b;
+}
+
+.wishlist-card-actions button:last-child:hover {
+  background: rgba(232, 75, 91, 0.12);
+}
+
+.empty-wishlist {
+  text-align: center;
+  padding: 80px 20px;
+  background: var(--premium-card);
+  border-radius: 14px;
+  border: 1px solid rgba(201, 169, 110, 0.25);
+}
+
+.empty-wishlist h3 {
+  color: var(--premium-gold);
+  margin-bottom: 12px;
+}
+
+.empty-wishlist p {
+  color: var(--premium-muted);
+}
+
+@media (max-width: 600px) {
+  .wishlist-page {
+    padding: 30px 5%;
+  }
+
+  .wishlist-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
+.wishlist-card-image {
+  width: 100%;
+  height: 190px;
+  overflow: hidden;
+  border-radius: 10px;
+  margin-bottom: 18px;
+}
+
+.wishlist-card-image img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  transition: transform 0.3s ease;
+}
+
+.wishlist-card:hover .wishlist-card-image img {
+  transform: scale(1.06);
+}
 

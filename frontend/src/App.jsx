@@ -12,6 +12,7 @@ import { useState } from "react";
 import { Routes, Route, useNavigate, Link } from "react-router-dom";
 import MyReservations from "./pages/MyReservations";
 import Login from "./components/Login";
+import Wishlist from "./pages/Wishlist";
 
 
 function App() {
@@ -80,6 +81,9 @@ const [ordersLoading, setOrdersLoading] = useState(true);
         <nav>
           <Link to="/">Home</Link>
           <Link to="/menu">Menu</Link>
+          {isLoggedIn && userRole === "USER" && (
+  <Link to="/wishlist">Wishlist ♥</Link>
+)}
           <Link to="/about">About Us</Link>
           <Link to="/contact">Contact</Link>
           <Link to="/my-reservations">My Reservations</Link>
@@ -201,7 +205,7 @@ const [ordersLoading, setOrdersLoading] = useState(true);
           }
         />
 
-        {/* Checkout Page */}
+        
         {/* Checkout Page */}
 <Route
   path="/checkout"
@@ -240,6 +244,16 @@ const [ordersLoading, setOrdersLoading] = useState(true);
         <Route
   path="/my-reservations"
   element={<MyReservations />}
+/>
+<Route
+  path="/wishlist"
+  element={
+    <Wishlist
+      cart={cart}
+      setCart={setCart}
+      isLoggedIn={isLoggedIn}
+    />
+  }
 />
       </Routes>
     </div>

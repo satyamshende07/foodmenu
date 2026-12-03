@@ -107,6 +107,9 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/reviews/my-reviews")
                         .hasAnyRole("USER", "ADMIN")
 
+                        // Wishlist APIs
+                        .requestMatchers("/wishlist/**").hasRole("USER")
+
                         // Complaints
                         .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")

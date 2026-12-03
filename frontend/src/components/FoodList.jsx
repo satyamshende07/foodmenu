@@ -6,6 +6,12 @@ import {
   useRef,
   useState,
 } from "react";
+ 
+import {
+  getWishlist,
+  addToWishlist,
+  removeFromWishlist,
+} from "../services/wishlistService";
 
 import { getAllFood } from "../services/foodService";
 import {
@@ -37,6 +43,10 @@ function FoodList({ cart, setCart, limit }) {
   const [reviewMessage, setReviewMessage] = useState("");
 
   const toastTimer = useRef(null);
+
+  // Wishlist
+const [wishlistFoodIds, setWishlistFoodIds] = useState([]);
+const [wishlistLoading, setWishlistLoading] = useState(false);
 
   // Food images
   const foodImages = {
@@ -126,6 +136,39 @@ function FoodList({ cart, setCart, limit }) {
     };
   }, []);
 
+  // Add or remove food from wishlist
+const toggleWishlist = async (event, food) => {
+  event.stopPropagation();
+
+  try {
+    const isFavorite = wishlistFoodIds.includes(food.id);
+
+    setWishlistLoading(true);
+
+    if (isFavorite) {
+      const data = await removeFromWishlist(food.id);
+      setWishlistFoodIds(data.foodIds || []);
+
+      setToastMessage(`${food.name} removed from wishlist!`);
+    } else {
+      const data = await addToWishlist(food.id);
+      setWishlistFoodIds(data.foodIds || []);
+
+      setToastMessage(`${food.name} added to wishlist!`);
+    }
+  } catch (error) {
+    console.error("Wishlist update error:", error);
+
+    if (error.response?.status === 401) {
+      setToastMessage("Please log in to use your wishlist.");
+    } else {
+      setToastMessage("Unable to update wishlist.");
+    }
+  } finally {
+    setWishlistLoading(false);
+  }
+};
+
   // Add food to cart
   const addToCart = (food) => {
     setCart((previousCart) => {
@@ -201,6 +244,25 @@ function FoodList({ cart, setCart, limit }) {
   useEffect(() => {
     handleLoadFoods();
   }, [handleLoadFoods]);
+
+  // Load logged-in user's wishlist
+useEffect(() => {
+  const loadWishlist = async () => {
+    try {
+      setWishlistLoading(true);
+
+      const data = await getWishlist();
+
+      setWishlistFoodIds(data.foodIds || []);
+    } catch (error) {
+      console.error("Wishlist loading error:", error);
+    } finally {
+      setWishlistLoading(false);
+    }
+  };
+
+  loadWishlist();
+}, []);
 
   // Load ratings for all food items
   useEffect(() => {
@@ -559,6 +621,21 @@ function FoodList({ cart, setCart, limit }) {
                 }}
               >
                 <div className="food-card-image">
+                  <button
+  type="button"
+  className={`wishlist-heart ${
+    wishlistFoodIds.includes(food.id) ? "active" : ""
+  }`}
+  onClick={(event) => toggleWishlist(event, food)}
+  disabled={wishlistLoading}
+  aria-label={
+    wishlistFoodIds.includes(food.id)
+      ? "Remove from wishlist"
+      : "Add to wishlist"
+  }
+>
+  {wishlistFoodIds.includes(food.id) ? "♥" : "♡"}
+</button>
                   <img
                     src={
                       foodImages[food.name] ||
