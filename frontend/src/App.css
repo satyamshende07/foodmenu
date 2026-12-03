@@ -4218,3 +4218,349 @@ footer h2 {
   letter-spacing: 0.7px;
 }
 
+
+/* Food Card Ratings */
+.food-card-rating,
+.food-modal-rating {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+.review-stars {
+  display: inline-flex;
+  gap: 2px;
+  font-size: 17px;
+}
+
+.star-filled {
+  color: #c9a96e;
+}
+
+.star-empty {
+  color: #777;
+}
+
+.no-rating {
+  color: #b8afa3;
+  font-size: 13px;
+}
+
+/* Reviews Section */
+.food-reviews-section {
+  margin-top: 28px;
+  padding-top: 20px;
+  border-top: 1px solid #39332d;
+}
+
+.food-reviews-section h3 {
+  color: #f5f0e8;
+  margin-bottom: 16px;
+}
+
+.no-reviews {
+  color: #b8afa3;
+  font-size: 14px;
+}
+
+.reviews-list {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+  margin-bottom: 24px;
+}
+
+.review-item {
+  padding: 14px;
+  background: #1b1916;
+  border: 1px solid #39332d;
+  border-radius: 10px;
+}
+
+.review-header {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+  color: #f5f0e8;
+}
+
+.review-date {
+  color: #b8afa3;
+  font-size: 12px;
+}
+
+.review-item p {
+  color: #b8afa3;
+  margin-top: 8px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+
+/* Review Form */
+.review-form {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 22px;
+}
+
+.review-form h4 {
+  color: #f5f0e8;
+  margin-bottom: 5px;
+}
+
+.review-form label {
+  color: #b8afa3;
+  font-size: 14px;
+}
+
+.review-rating-input {
+  display: flex;
+  gap: 7px;
+  margin-bottom: 8px;
+}
+
+.rating-star {
+  background: none;
+  border: none;
+  color: #777;
+  font-size: 28px;
+  cursor: pointer;
+}
+
+.rating-star.selected {
+  color: #c9a96e;
+}
+
+.review-form textarea {
+  width: 100%;
+  padding: 12px;
+  color: #f5f0e8;
+  background: #1b1916;
+  border: 1px solid #51483d;
+  border-radius: 8px;
+  resize: vertical;
+  font-family: inherit;
+}
+
+.review-form textarea:focus {
+  outline: none;
+  border-color: #c9a96e;
+}
+
+.submit-review-button {
+  padding: 12px;
+  background: #842d3a;
+  color: #f5f0e8;
+  border: none;
+  border-radius: 8px;
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.submit-review-button:hover {
+  background: #a13b4a;
+}
+
+.submit-review-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.review-message {
+  color: #c9a96e;
+  margin: 10px 0;
+  font-size: 14px;
+}
+
+
+/* =========================================
+   CRAVE & CO. - FOOD REVIEWS MODAL FIX
+========================================= */
+
+/* Modal background */
+.food-modal-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 99999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  overflow-y: auto;
+  pointer-events: auto;
+}
+
+/* Main modal */
+.food-details-modal {
+  position: relative;
+  width: 100%;
+  max-width: 850px;
+  height: min(85vh, 750px);
+  min-height: 0;
+  max-height: 85vh;
+  display: grid;
+  grid-template-columns: 0.9fr 1.1fr;
+  overflow: hidden;
+  background: var(--premium-card);
+  border: 1px solid rgba(201, 169, 110, 0.35);
+  border-radius: 16px;
+}
+
+/* Image section */
+.food-details-modal .food-modal-image {
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--premium-bg);
+}
+
+.food-details-modal .food-modal-image img {
+  width: 100%;
+  height: 100%;
+  min-height: 0;
+  object-fit: contain !important;
+}
+
+/* Scrollable content section */
+.food-details-modal .food-modal-content {
+  min-width: 0;
+  min-height: 0;
+  height: 100%;
+  padding: 38px 28px 28px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-start;
+  gap: 12px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  pointer-events: auto;
+}
+
+/* Review section */
+.food-reviews-section {
+  width: 100%;
+  margin-top: 22px;
+  padding-top: 20px;
+  border-top: 1px solid rgba(201, 169, 110, 0.25);
+}
+
+.food-reviews-section h3,
+.review-form h4 {
+  color: var(--premium-gold);
+}
+
+.review-item {
+  background: #11100e;
+  border: 1px solid rgba(201, 169, 110, 0.2);
+  border-radius: 10px;
+  padding: 14px;
+}
+
+.review-form {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 20px;
+}
+
+.review-form label {
+  color: var(--premium-gold);
+}
+
+.review-form textarea {
+  width: 100%;
+  min-height: 100px;
+  padding: 13px;
+  background: #11100e;
+  color: var(--premium-text);
+  border: 1px solid rgba(201, 169, 110, 0.35);
+  border-radius: 8px;
+  font-family: inherit;
+  font-size: 14px;
+  pointer-events: auto;
+}
+
+.review-form textarea:focus {
+  outline: none;
+  border-color: var(--premium-gold);
+}
+
+/* Rating stars */
+.review-rating-input .rating-star {
+  cursor: pointer;
+  pointer-events: auto;
+  background: transparent;
+  border: none;
+  color: #777;
+  font-size: 30px;
+  padding: 3px;
+}
+
+.review-rating-input .rating-star.selected {
+  color: var(--premium-gold);
+}
+
+/* Submit button */
+.review-form .submit-review-button {
+  width: 100%;
+  min-height: 45px;
+  background: var(--premium-burgundy);
+  color: var(--premium-text);
+  border: 1px solid var(--premium-gold);
+  border-radius: 8px;
+  cursor: pointer;
+  pointer-events: auto;
+  font-weight: 600;
+}
+
+.review-form .submit-review-button:hover {
+  background: var(--premium-burgundy-hover);
+}
+
+.review-form .submit-review-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Close button */
+.food-details-modal .food-modal-close {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+  z-index: 10;
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+/* Mobile layout */
+@media (max-width: 650px) {
+  .food-modal-overlay {
+    align-items: flex-start;
+    padding: 12px;
+  }
+
+  .food-details-modal {
+    max-width: 450px;
+    height: 90vh;
+    max-height: 90vh;
+    grid-template-columns: 1fr;
+    grid-template-rows: 180px minmax(0, 1fr);
+  }
+
+  .food-details-modal .food-modal-image {
+    height: 180px;
+  }
+
+  .food-details-modal .food-modal-content {
+    height: 100%;
+    padding: 25px 20px;
+    overflow-y: auto;
+  }
+}
+
+

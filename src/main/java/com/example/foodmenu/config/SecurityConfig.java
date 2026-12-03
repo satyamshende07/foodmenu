@@ -101,6 +101,12 @@ public class SecurityConfig {
                         // Feedback
                         .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
 
+                        // Food Reviews
+                        .requestMatchers(HttpMethod.GET, "/reviews/food/**").permitAll()
+                        .requestMatchers(HttpMethod.POST, "/reviews").hasRole("USER")
+                        .requestMatchers(HttpMethod.GET, "/reviews/my-reviews")
+                        .hasAnyRole("USER", "ADMIN")
+
                         // Complaints
                         .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")

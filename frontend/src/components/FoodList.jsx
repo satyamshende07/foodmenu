@@ -8,6 +8,10 @@ import {
 } from "react";
 
 import { getAllFood } from "../services/foodService";
+import {
+  getReviewsByFoodId,
+  addReview,
+} from "../services/reviewService";
 
 function FoodList({ cart, setCart, limit }) {
   const [foods, setFoods] = useState([]);
@@ -24,6 +28,14 @@ function FoodList({ cart, setCart, limit }) {
   // Veg Only Toggle
   const [vegOnly, setVegOnly] = useState(false);
 
+  // Reviews
+  const [reviews, setReviews] = useState([]);
+  const [foodRatings, setFoodRatings] = useState({});
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewComment, setReviewComment] = useState("");
+  const [reviewLoading, setReviewLoading] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState("");
+
   const toastTimer = useRef(null);
 
   // Food images
@@ -32,19 +44,16 @@ function FoodList({ cart, setCart, limit }) {
     "Butter Chicken": "/images/butter-chicken.png",
     "Paneer Biryani": "/images/paneer-biryani.png",
     "White Sauce Pasta": "/images/white-sauce-pasta.png",
-
     "Paneer Butter Masala": "/images/paneer-butter-masala.png",
     "Chicken Biryani": "/images/chicken-biryani.png",
     "Veg Biryani": "/images/veg-biryani.png",
     "Dal Makhani": "/images/dal-makhani.png",
     "Paneer Tikka": "/images/paneer-tikka.png",
-
     "Margherita Pizza": "/images/margherita-pizza.png",
     "Farmhouse Pizza": "/images/farmhouse-pizza.png",
     "Alfredo Pasta": "/images/alfredo-pasta.png",
     "Arrabbiata Pasta": "/images/arrabbiata-pasta.png",
     "Garlic Bread": "/images/garlic-bread.png",
-
     "Classic Veg Burger": "/images/classic-veg-burger.png",
     "Cheese Burger": "/images/cheese-burger.png",
     "French Fries": "/images/french-fries.png",
@@ -56,58 +65,40 @@ function FoodList({ cart, setCart, limit }) {
   const foodDescriptions = {
     "Paneer Butter Masala":
       "Soft paneer cubes cooked in a rich, creamy tomato gravy with aromatic Indian spices.",
-
     "Chicken Biryani":
       "Fragrant basmati rice layered with flavorful chicken and traditional biryani spices.",
-
     "Veg Biryani":
       "A delicious combination of basmati rice, fresh vegetables and aromatic spices.",
-
     "Dal Makhani":
       "Slow-cooked black lentils blended with butter, cream and rich Indian spices.",
-
     "Paneer Tikka":
       "Marinated paneer cubes grilled with spices for a smoky and flavorful taste.",
-
     "Margherita Pizza":
       "Classic pizza topped with tomato sauce, mozzarella cheese and fresh herbs.",
-
     "Farmhouse Pizza":
       "A loaded pizza topped with fresh vegetables, cheese and delicious seasoning.",
-
     "Alfredo Pasta":
       "Creamy white sauce pasta prepared with cheese, herbs and rich flavors.",
-
     "Arrabbiata Pasta":
       "Italian pasta tossed in a spicy tomato and garlic sauce.",
-
     "Garlic Bread":
       "Freshly baked bread topped with garlic butter and aromatic herbs.",
-
     "Classic Veg Burger":
       "A crispy vegetable patty served with fresh vegetables and delicious sauces.",
-
     "Cheese Burger":
       "A tasty burger layered with a vegetable patty, melted cheese and sauces.",
-
     "French Fries":
       "Golden crispy potato fries, freshly prepared and lightly seasoned.",
-
     "Peri Peri Fries":
       "Crispy golden fries tossed in spicy peri peri seasoning.",
-
     "Veg Sandwich":
       "Freshly prepared sandwich filled with vegetables, cheese and flavorful sauces.",
-
     "Butter Chicken":
       "Tender chicken pieces cooked in a rich, creamy and mildly spiced tomato gravy.",
-
     "Paneer Biryani":
       "Aromatic basmati rice cooked with paneer, herbs and traditional biryani spices.",
-
     "White Sauce Pasta":
       "Creamy pasta prepared with a smooth white sauce and Italian herbs.",
-
     "Paneer Tikka Masala":
       "Grilled paneer pieces simmered in a flavorful Indian masala gravy.",
   };
@@ -211,6 +202,181 @@ function FoodList({ cart, setCart, limit }) {
     handleLoadFoods();
   }, [handleLoadFoods]);
 
+  // Load ratings for all food items
+  useEffect(() => {
+    if (foods.length === 0) return;
+
+    let cancelled = false;
+
+    const loadFoodRatings = async () => {
+      try {
+        const results = await Promise.all(
+          foods.map(async (food) => {
+            try {
+              const data = await getReviewsByFoodId(food.id);
+              const foodReviews = Array.isArray(data) ? data : [];
+
+              const average =
+                foodReviews.length > 0
+                  ? foodReviews.reduce(
+                      (total, review) => total + review.rating,
+                      0
+                    ) / foodReviews.length
+                  : 0;
+
+              return {
+                foodId: food.id,
+                average,
+                count: foodReviews.length,
+              };
+            } catch (error) {
+              console.error(
+                `Rating loading error for ${food.name}:`,
+                error
+              );
+
+              return {
+                foodId: food.id,
+                average: 0,
+                count: 0,
+              };
+            }
+          })
+        );
+
+        if (cancelled) return;
+
+        const ratingsMap = {};
+
+        results.forEach((item) => {
+          ratingsMap[item.foodId] = {
+            average: item.average,
+            count: item.count,
+          };
+        });
+
+        setFoodRatings(ratingsMap);
+      } catch (error) {
+        console.error("Unable to load food ratings:", error);
+      }
+    };
+
+    loadFoodRatings();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [foods]);
+
+  // Load reviews when a food is selected
+  useEffect(() => {
+    if (!selectedFood) {
+      setReviews([]);
+      setReviewMessage("");
+      return;
+    }
+
+    let cancelled = false;
+
+    const loadReviews = async () => {
+      try {
+        setReviews([]);
+        setReviewMessage("");
+
+        const data = await getReviewsByFoodId(selectedFood.id);
+
+        if (!cancelled) {
+          setReviews(Array.isArray(data) ? data : []);
+        }
+      } catch (error) {
+        console.error("Review loading error:", error);
+
+        if (!cancelled) {
+          setReviewMessage("Unable to load reviews.");
+        }
+      }
+    };
+
+    loadReviews();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedFood]);
+
+  // Submit review
+  const handleSubmitReview = async (event) => {
+    event.preventDefault();
+
+    if (!selectedFood) return;
+
+    if (!reviewComment.trim()) {
+      setReviewMessage("Please write a review.");
+      return;
+    }
+
+    try {
+      setReviewLoading(true);
+      setReviewMessage("");
+
+      await addReview({
+        foodId: selectedFood.id,
+        rating: reviewRating,
+        comment: reviewComment.trim(),
+      });
+
+      setReviewMessage("Your review was submitted successfully!");
+      setReviewComment("");
+      setReviewRating(5);
+
+      // Reload reviews
+      const updatedReviews = await getReviewsByFoodId(selectedFood.id);
+      const updatedList = Array.isArray(updatedReviews)
+        ? updatedReviews
+        : [];
+
+      setReviews(updatedList);
+
+      // Update food card rating
+      const average =
+        updatedList.length > 0
+          ? updatedList.reduce(
+              (total, review) => total + review.rating,
+              0
+            ) / updatedList.length
+          : 0;
+
+      setFoodRatings((previous) => ({
+        ...previous,
+        [selectedFood.id]: {
+          average,
+          count: updatedList.length,
+        },
+      }));
+    } catch (error) {
+      console.error("Review submission error:", error);
+
+      const status = error.response?.status;
+
+      if (status === 401) {
+        setReviewMessage("Please log in to submit a review.");
+      } else if (status === 403) {
+        setReviewMessage(
+          "You can review this food only after it has been delivered to you."
+        );
+      } else if (status === 409) {
+        setReviewMessage("You have already reviewed this food.");
+      } else {
+        setReviewMessage(
+          error.response?.data?.message ||
+          "Unable to submit your review. Please try again."
+        );
+      }
+    } finally {
+      setReviewLoading(false);
+    }
+  };
+
   // Get unique categories
   const categories = useMemo(() => {
     const uniqueCategories = [
@@ -236,7 +402,6 @@ function FoodList({ cart, setCart, limit }) {
         food.category?.toLowerCase() ===
           selectedCategory.toLowerCase();
 
-      // Veg filter applies only on Menu page
       const matchesFoodType =
         limit ||
         !vegOnly ||
@@ -254,6 +419,22 @@ function FoodList({ cart, setCart, limit }) {
   const displayedFoods = limit
     ? filteredFoods.slice(0, limit)
     : filteredFoods;
+
+  // Display stars
+  const renderStars = (rating) => {
+    return (
+      <span className="review-stars">
+        {[1, 2, 3, 4, 5].map((star) => (
+          <span
+            key={star}
+            className={star <= Math.round(rating) ? "star-filled" : "star-empty"}
+          >
+            ★
+          </span>
+        ))}
+      </span>
+    );
+  };
 
   return (
     <div className="food-menu-container">
@@ -362,79 +543,105 @@ function FoodList({ cart, setCart, limit }) {
       {/* Food Cards */}
       {!loading && displayedFoods.length > 0 && (
         <div className="food-grid">
-          {displayedFoods.map((food) => (
-            <div
-              className="food-card"
-              key={food.id}
-              onClick={() => {
-                setSelectedFood(food);
-                setDetailQuantity(1);
-              }}
-            >
-              <div className="food-card-image">
-                <img
-                  src={
-                    foodImages[food.name] ||
-                    "/images/paneer-butter-masala.png"
-                  }
-                  alt={food.name}
-                  loading="lazy"
-                />
+          {displayedFoods.map((food) => {
+            const rating = foodRatings[food.id];
+
+            return (
+              <div
+                className="food-card"
+                key={food.id}
+                onClick={() => {
+                  setSelectedFood(food);
+                  setDetailQuantity(1);
+                  setReviewRating(5);
+                  setReviewComment("");
+                  setReviewMessage("");
+                }}
+              >
+                <div className="food-card-image">
+                  <img
+                    src={
+                      foodImages[food.name] ||
+                      "/images/paneer-butter-masala.png"
+                    }
+                    alt={food.name}
+                    loading="lazy"
+                  />
+                </div>
+
+                <div className="food-card-content">
+                  <div className="food-type-badge">
+                    <span
+                      className={
+                        food.foodType?.toUpperCase() === "VEG"
+                          ? "food-type-dot veg-dot"
+                          : "food-type-dot nonveg-dot"
+                      }
+                    ></span>
+
+                    <span
+                      className={
+                        food.foodType?.toUpperCase() === "VEG"
+                          ? "veg-text"
+                          : "nonveg-text"
+                      }
+                    >
+                      {food.foodType?.toUpperCase() === "VEG"
+                        ? "VEG"
+                        : "NON-VEG"}
+                    </span>
+                  </div>
+
+                  <h3>{food.name}</h3>
+
+                  <p>{food.category}</p>
+
+                  {/* Food Rating */}
+                  <div className="food-card-rating">
+                    {rating && rating.count > 0 ? (
+                      <>
+                        {renderStars(rating.average)}
+                        <span>
+                          {rating.average.toFixed(1)} ({rating.count})
+                        </span>
+                      </>
+                    ) : (
+                      <span className="no-rating">
+                        No reviews yet
+                      </span>
+                    )}
+                  </div>
+
+                  <h4>₹{food.price}</h4>
+
+                  <button
+                    className="food-details-button"
+                    type="button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      setSelectedFood(food);
+                      setDetailQuantity(1);
+                      setReviewRating(5);
+                      setReviewComment("");
+                      setReviewMessage("");
+                    }}
+                  >
+                    View Details
+                  </button>
+
+                  <button
+                    className="add-cart-button"
+                    onClick={(event) => {
+                      event.stopPropagation();
+                      addToCart(food);
+                    }}
+                  >
+                    Add to Cart
+                  </button>
+                </div>
               </div>
-
-              <div className="food-card-content">
-  <div className="food-type-badge">
-    <span
-      className={
-        food.foodType?.toUpperCase() === "VEG"
-          ? "food-type-dot veg-dot"
-          : "food-type-dot nonveg-dot"
-      }
-    ></span>
-
-    <span
-      className={
-        food.foodType?.toUpperCase() === "VEG"
-          ? "veg-text"
-          : "nonveg-text"
-      }
-    >
-      {food.foodType?.toUpperCase() === "VEG"
-        ? "VEG"
-        : "NON-VEG"}
-    </span>
-  </div>
-
-  <h3>{food.name}</h3>
-
-  <p>{food.category}</p>
-
-                <h4>₹{food.price}</h4>
-
-                <button
-                  className="food-details-button"
-                  type="button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    setSelectedFood(food);
-                    setDetailQuantity(1);
-                  }}
-                >
-                  View Details
-                </button>
-
-                <button
-                  className="add-cart-button"
-                  onClick={(event) => {
-                    event.stopPropagation();
-                    addToCart(food);
-                  }}
-                >
-                  Add to Cart
-                </button>
-              </div>
-            </div>
-          ))}
+            );
+          })}
         </div>
       )}
 
@@ -475,28 +682,47 @@ function FoodList({ cart, setCart, limit }) {
 
             <div className="food-modal-content">
               <div className="food-type-badge">
-  <span
-    className={
-      selectedFood.foodType?.toUpperCase() === "VEG"
-        ? "food-type-dot veg-dot"
-        : "food-type-dot nonveg-dot"
-    }
-  ></span>
+                <span
+                  className={
+                    selectedFood.foodType?.toUpperCase() === "VEG"
+                      ? "food-type-dot veg-dot"
+                      : "food-type-dot nonveg-dot"
+                  }
+                ></span>
 
-  <span
-    className={
-      selectedFood.foodType?.toUpperCase() === "VEG"
-        ? "veg-text"
-        : "nonveg-text"
-    }
-  >
-    {selectedFood.foodType?.toUpperCase() === "VEG"
-      ? "VEG"
-      : "NON-VEG"}
-  </span>
-</div>
+                <span
+                  className={
+                    selectedFood.foodType?.toUpperCase() === "VEG"
+                      ? "veg-text"
+                      : "nonveg-text"
+                  }
+                >
+                  {selectedFood.foodType?.toUpperCase() === "VEG"
+                    ? "VEG"
+                    : "NON-VEG"}
+                </span>
+              </div>
 
               <h2>{selectedFood.name}</h2>
+
+              {/* Average Rating */}
+              <div className="food-modal-rating">
+                {foodRatings[selectedFood.id]?.count > 0 ? (
+                  <>
+                    {renderStars(
+                      foodRatings[selectedFood.id].average
+                    )}
+                    <span>
+                      {foodRatings[selectedFood.id].average.toFixed(1)}
+                      {" "}({foodRatings[selectedFood.id].count} reviews)
+                    </span>
+                  </>
+                ) : (
+                  <span className="no-rating">
+                    No reviews yet
+                  </span>
+                )}
+              </div>
 
               <p className="food-modal-description">
                 {foodDescriptions[selectedFood.name] ||
@@ -551,11 +777,107 @@ function FoodList({ cart, setCart, limit }) {
               >
                 Add {detailQuantity} to Cart
               </button>
+
+              {/* Customer Reviews */}
+              <div className="food-reviews-section">
+                <h3>Customer Reviews</h3>
+
+                {reviewMessage && (
+                  <p className="review-message">
+                    {reviewMessage}
+                  </p>
+                )}
+
+                {reviews.length === 0 ? (
+                  <p className="no-reviews">
+                    No reviews yet. Be the first to review this dish!
+                  </p>
+                ) : (
+                  <div className="reviews-list">
+                    {reviews.map((review) => (
+                      <div
+                        className="review-item"
+                        key={review.id}
+                      >
+                        <div className="review-header">
+                          <strong>
+                            {review.customerName || "Customer"}
+                          </strong>
+
+                          <span className="review-date">
+                            {review.reviewDate
+                              ? new Date(
+                                  review.reviewDate
+                                ).toLocaleDateString()
+                              : ""}
+                          </span>
+                        </div>
+
+                        {renderStars(review.rating)}
+
+                        <p>{review.comment}</p>
+                      </div>
+                    ))}
+                  </div>
+                )}
+
+                {/* Add Review Form */}
+                <form
+                  className="review-form"
+                  onSubmit={handleSubmitReview}
+                >
+                  <h4>Write a Review</h4>
+
+                  <label>Your Rating</label>
+
+                  <div className="review-rating-input">
+                    {[1, 2, 3, 4, 5].map((star) => (
+                      <button
+                        key={star}
+                        type="button"
+                        className={
+                          star <= reviewRating
+                            ? "rating-star selected"
+                            : "rating-star"
+                        }
+                        onClick={() => setReviewRating(star)}
+                        aria-label={`Rate ${star} stars`}
+                      >
+                        ★
+                      </button>
+                    ))}
+                  </div>
+
+                  <label htmlFor="review-comment">
+                    Your Review
+                  </label>
+
+                  <textarea
+                    id="review-comment"
+                    value={reviewComment}
+                    onChange={(event) =>
+                      setReviewComment(event.target.value)
+                    }
+                    placeholder="Share your experience with this dish..."
+                    rows="3"
+                    required
+                  />
+
+                  <button
+                    type="submit"
+                    className="submit-review-button"
+                    disabled={reviewLoading}
+                  >
+                    {reviewLoading
+                      ? "Submitting..."
+                      : "Submit Review"}
+                  </button>
+                </form>
+              </div>
             </div>
           </div>
         </div>
       )}
-
     </div>
   );
 }
