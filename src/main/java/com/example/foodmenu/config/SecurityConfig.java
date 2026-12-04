@@ -79,16 +79,18 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+
+                        // Saved Addresses
                         .requestMatchers("/addresses/**").hasRole("USER")
 
                         // Authentication
                         .requestMatchers("/auth/login", "/auth/register").permitAll()
                         .requestMatchers("/auth/profile").authenticated()
 
-                        // Public food menu
+                        // Public Food Menu
                         .requestMatchers(HttpMethod.GET, "/all-food").permitAll()
 
-                        // Admin food management
+                        // Admin Food Management
                         .requestMatchers(HttpMethod.POST, "/add-food").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.PUT, "/update-food/**").hasRole("ADMIN")
                         .requestMatchers(HttpMethod.DELETE, "/delete-food/**").hasRole("ADMIN")
@@ -108,7 +110,7 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/reviews/my-reviews")
                         .hasAnyRole("USER", "ADMIN")
 
-                        // Wishlist APIs
+                        // Wishlist
                         .requestMatchers("/wishlist/**").hasRole("USER")
 
                         // Complaints
@@ -125,6 +127,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.GET, "/orders/my-orders")
                         .hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
+
+                        // CraveTogether - Dining Groups
+                        .requestMatchers("/dining-groups/**")
+                        .hasAnyRole("USER", "ADMIN")
 
                         // Swagger
                         .requestMatchers(

@@ -1,49 +1,60 @@
 
 import "./App.css";
+
+import { useState } from "react";
+import { Routes, Route, useNavigate, Link } from "react-router-dom";
+
 import Cart from "./components/Cart";
 import Checkout from "./components/Checkout";
+import Login from "./components/Login";
+
 import Home from "./pages/Home";
 import Menu from "./pages/Menu";
 import About from "./pages/About";
 import Contact from "./pages/Contact";
 import AdminDashboard from "./pages/AdminDashboard";
 import MyProfile from "./pages/MyProfile";
-import { useState } from "react";
-import { Routes, Route, useNavigate, Link } from "react-router-dom";
 import MyReservations from "./pages/MyReservations";
-import Login from "./components/Login";
 import Wishlist from "./pages/Wishlist";
 import MyAddresses from "./pages/MyAddresses";
-
+import CraveTogether from "./pages/CraveTogether";
 
 function App() {
+
   const navigate = useNavigate();
 
   const [isLoggedIn, setIsLoggedIn] = useState(
     Boolean(localStorage.getItem("token"))
   );
+
   const [userRole, setUserRole] = useState(
-  localStorage.getItem("role")
-);
+    localStorage.getItem("role")
+  );
 
   const [cart, setCart] = useState([]);
   const [showRegister, setShowRegister] = useState(false);
   const [showProfileMenu, setShowProfileMenu] = useState(false);
+
   const [orders, setOrders] = useState([]);
-const [ordersLoading, setOrdersLoading] = useState(true);
+  const [ordersLoading, setOrdersLoading] = useState(true);
 
+  // Logout
   const handleLogout = () => {
-  localStorage.removeItem("token");
-  localStorage.removeItem("role");
 
-  setIsLoggedIn(false);
-  setUserRole(null);
-  setCart([]);
+    localStorage.removeItem("token");
+    localStorage.removeItem("role");
 
-  navigate("/");
-};
+    setIsLoggedIn(false);
+    setUserRole(null);
+    setCart([]);
+    setShowProfileMenu(false);
 
+    navigate("/");
+  };
+
+  // Increase food quantity
   const increaseQuantity = (foodId) => {
+
     setCart((previousCart) =>
       previousCart.map((item) =>
         item.id === foodId
@@ -53,7 +64,9 @@ const [ordersLoading, setOrdersLoading] = useState(true);
     );
   };
 
+  // Decrease food quantity
   const decreaseQuantity = (foodId) => {
+
     setCart((previousCart) =>
       previousCart
         .map((item) =>
@@ -65,32 +78,52 @@ const [ordersLoading, setOrdersLoading] = useState(true);
     );
   };
 
+  // Remove food from cart
   const removeFromCart = (foodId) => {
+
     setCart((previousCart) =>
       previousCart.filter((item) => item.id !== foodId)
     );
   };
 
   return (
+
     <div className="app">
+
       {/* Navigation */}
       <header className="navbar">
+
         <h1 className="logo">
           Crave <span>&</span> Co.
         </h1>
 
         <nav>
+
           <Link to="/">Home</Link>
+
           <Link to="/menu">Menu</Link>
+
           {isLoggedIn && userRole === "USER" && (
-  <Link to="/wishlist">Wishlist ♥</Link>
-)}
+            <Link to="/wishlist">Wishlist ♥</Link>
+          )}
+
           <Link to="/about">About Us</Link>
+
           <Link to="/contact">Contact</Link>
+
           <Link to="/my-reservations">My Reservations</Link>
+
+          {isLoggedIn && userRole === "USER" && (
+            <Link to="/crave-together">
+              CraveTogether
+            </Link>
+          )}
+
         </nav>
 
         <div className="nav-actions">
+
+          {/* Cart */}
           <button
             className="cart-button"
             onClick={() => navigate("/cart")}
@@ -98,70 +131,90 @@ const [ordersLoading, setOrdersLoading] = useState(true);
             🛒 <span>{cart.length}</span>
           </button>
 
-         {isLoggedIn ? (
-  <div className="profile-menu-container">
-    <button
-      className="profile-button"
-      onClick={() => {
-        setUserRole(localStorage.getItem("role"));
-        setShowProfileMenu(!showProfileMenu);
-      }}
-    >
-      👤 Profile ▾
-    </button>
+          {/* Profile */}
+          {isLoggedIn ? (
 
-    {showProfileMenu && (
-      <div className="profile-dropdown">
-        <h3>My Account</h3>
+            <div className="profile-menu-container">
 
-        <p>
-          Role: {userRole || "USER"}
-        </p>
-        <Link
-  to="/profile"
-  onClick={() => setShowProfileMenu(false)}
->
-  My Profile
-</Link>
+              <button
+                className="profile-button"
+                onClick={() => {
+                  setUserRole(localStorage.getItem("role"));
+                  setShowProfileMenu(!showProfileMenu);
+                }}
+              >
+                👤 Profile ▾
+              </button>
 
-{userRole === "USER" && (
-  <Link
-    to="/my-addresses"
-    onClick={() => setShowProfileMenu(false)}
-  >
-    My Addresses
-  </Link>
-)}
+              {showProfileMenu && (
 
-        {userRole === "ADMIN" && (
-          <Link
-            to="/admin"
-            onClick={() => setShowProfileMenu(false)}
-          >
-            Admin Dashboard
-          </Link>
-        )}
+                <div className="profile-dropdown">
 
-        <button onClick={handleLogout}>
-          Logout
-        </button>
-      </div>
-    )}
-  </div>
-) : (
-  <a
-    href="/#login"
-    className="signup-button"
-    onClick={() => setShowRegister(true)}
-  >
-    Sign Up
-  </a>
-)}
+                  <h3>My Account</h3>
+
+                  <p>
+                    Role: {userRole || "USER"}
+                  </p>
+
+                  <Link
+                    to="/profile"
+                    onClick={() => setShowProfileMenu(false)}
+                  >
+                    My Profile
+                  </Link>
+
+                  {userRole === "USER" && (
+
+                    <Link
+                      to="/my-addresses"
+                      onClick={() => setShowProfileMenu(false)}
+                    >
+                      My Addresses
+                    </Link>
+
+                  )}
+
+                  {userRole === "ADMIN" && (
+
+                    <Link
+                      to="/admin"
+                      onClick={() => setShowProfileMenu(false)}
+                    >
+                      Admin Dashboard
+                    </Link>
+
+                  )}
+
+                  <button onClick={handleLogout}>
+                    Logout
+                  </button>
+
+                </div>
+
+              )}
+
+            </div>
+
+          ) : (
+
+            <a
+              href="/#login"
+              className="signup-button"
+              onClick={() => setShowRegister(true)}
+            >
+              Sign Up
+            </a>
+
+          )}
+
         </div>
+
       </header>
+
 
       {/* Page Routes */}
       <Routes>
+
         {/* Home Page */}
         <Route
           path="/"
@@ -177,28 +230,35 @@ const [ordersLoading, setOrdersLoading] = useState(true);
             />
           }
         />
-        {/* Menu Page */}
-<Route
-  path="/menu"
-  element={
-    <Menu
-      isLoggedIn={isLoggedIn}
-      cart={cart}
-      setCart={setCart}
-    />
-  }
-/>
-{/* About Page */}
-<Route
-  path="/about"
-  element={<About />}
-/>
 
-{/* Contact Page */}
-<Route
-  path="/contact"
-  element={<Contact />}
-/>
+
+        {/* Menu Page */}
+        <Route
+          path="/menu"
+          element={
+            <Menu
+              isLoggedIn={isLoggedIn}
+              cart={cart}
+              setCart={setCart}
+            />
+          }
+        />
+
+
+        {/* About Page */}
+        <Route
+          path="/about"
+          element={<About />}
+        />
+
+
+        {/* Contact Page */}
+        <Route
+          path="/contact"
+          element={<Contact />}
+        />
+
+
         {/* Cart Page */}
         <Route
           path="/cart"
@@ -215,62 +275,131 @@ const [ordersLoading, setOrdersLoading] = useState(true);
           }
         />
 
-        
-        {/* Checkout Page */}
-<Route
-  path="/checkout"
-  element={
-    isLoggedIn ? (
-      <Checkout
-        cart={cart}
-        onBack={() => navigate("/cart")}
-        onOrderSuccess={() => setCart([])}
-      />
-    ) : (
-      <div className="login-required">
-        <h2>Login Required</h2>
-        <p>Please log in to continue with checkout.</p>
-       <button onClick={() => navigate("/login")}>
-  Go to Login
-</button>
-      </div>
-    )
-  }
-/>
-<Route
-  path="/login"
-  element={
-    <Login
-      onLoginSuccess={() => {
-        setIsLoggedIn(true);
-        setUserRole(localStorage.getItem("role"));
-        navigate("/");
-      }}
-    />
-  }
-/>
-        <Route path="/admin" element={<AdminDashboard />} />
-        <Route path="/profile" element={<MyProfile />} />
-        <Route
-  path="/my-reservations"
-  element={<MyReservations />}
-/>
 
-<Route
-  path="/my-addresses"
-  element={isLoggedIn ? <MyAddresses /> : <Login />}
-/>
-<Route
-  path="/wishlist"
-  element={
-    <Wishlist
-      cart={cart}
-      setCart={setCart}
-      isLoggedIn={isLoggedIn}
-    />
-  }
-/>
+        {/* Checkout Page */}
+        <Route
+          path="/checkout"
+          element={
+            isLoggedIn ? (
+
+              <Checkout
+                cart={cart}
+                onBack={() => navigate("/cart")}
+                onOrderSuccess={() => setCart([])}
+              />
+
+            ) : (
+
+              <div className="login-required">
+
+                <h2>Login Required</h2>
+
+                <p>Please log in to continue with checkout.</p>
+
+                <button onClick={() => navigate("/login")}>
+                  Go to Login
+                </button>
+
+              </div>
+
+            )
+          }
+        />
+
+
+        {/* Login Page */}
+        <Route
+          path="/login"
+          element={
+            <Login
+              onLoginSuccess={() => {
+                setIsLoggedIn(true);
+                setUserRole(localStorage.getItem("role"));
+                navigate("/");
+              }}
+            />
+          }
+        />
+
+
+        {/* Admin Dashboard */}
+        <Route
+          path="/admin"
+          element={<AdminDashboard />}
+        />
+
+
+        {/* Profile */}
+        <Route
+          path="/profile"
+          element={<MyProfile />}
+        />
+
+
+        {/* My Reservations */}
+        <Route
+          path="/my-reservations"
+          element={<MyReservations />}
+        />
+
+
+        {/* My Addresses */}
+        <Route
+          path="/my-addresses"
+          element={
+            isLoggedIn ? (
+              <MyAddresses />
+            ) : (
+              <Login />
+            )
+          }
+        />
+
+
+        {/* Wishlist */}
+        <Route
+          path="/wishlist"
+          element={
+            <Wishlist
+              cart={cart}
+              setCart={setCart}
+              isLoggedIn={isLoggedIn}
+            />
+          }
+        />
+
+
+        {/* CraveTogether */}
+        <Route
+          path="/crave-together"
+          element={
+            isLoggedIn && userRole === "USER" ? (
+
+              <CraveTogether />
+
+            ) : (
+
+              <div className="login-required">
+
+                <h2>Login Required</h2>
+
+                <p>
+                  Please log in with a customer account
+                  to use CraveTogether.
+                </p>
+
+                <button onClick={() => navigate("/login")}>
+                  Go to Login
+                </button>
+
+              </div>
+
+            )
+          }
+        />
+
       </Routes>
+
     </div>
   );
 }
