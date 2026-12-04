@@ -13,6 +13,7 @@ import { Routes, Route, useNavigate, Link } from "react-router-dom";
 import MyReservations from "./pages/MyReservations";
 import Login from "./components/Login";
 import Wishlist from "./pages/Wishlist";
+import MyAddresses from "./pages/MyAddresses";
 
 
 function App() {
@@ -122,6 +123,15 @@ const [ordersLoading, setOrdersLoading] = useState(true);
 >
   My Profile
 </Link>
+
+{userRole === "USER" && (
+  <Link
+    to="/my-addresses"
+    onClick={() => setShowProfileMenu(false)}
+  >
+    My Addresses
+  </Link>
+)}
 
         {userRole === "ADMIN" && (
           <Link
@@ -244,6 +254,11 @@ const [ordersLoading, setOrdersLoading] = useState(true);
         <Route
   path="/my-reservations"
   element={<MyReservations />}
+/>
+
+<Route
+  path="/my-addresses"
+  element={isLoggedIn ? <MyAddresses /> : <Login />}
 />
 <Route
   path="/wishlist"

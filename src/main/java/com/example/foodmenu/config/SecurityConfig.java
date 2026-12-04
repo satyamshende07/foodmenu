@@ -79,6 +79,7 @@ public class SecurityConfig {
                 )
 
                 .authorizeHttpRequests(auth -> auth
+                        .requestMatchers("/addresses/**").hasRole("USER")
 
                         // Authentication
                         .requestMatchers("/auth/login", "/auth/register").permitAll()
