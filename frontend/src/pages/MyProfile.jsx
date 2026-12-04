@@ -6,7 +6,7 @@ import {
 } from "../services/authService";
 import api from "../services/api";
 import { trackOrder } from "../services/orderTrackingService";
-
+import { generateInvoice } from "../services/invoiceService";
 const orderStages = [
   "PENDING",
   "CONFIRMED",
@@ -580,6 +580,14 @@ const handleTrackOrder = async (orderId) => {
   >
     View Details
   </button>
+
+  <button
+  type="button"
+  className="download-invoice-btn"
+  onClick={() => generateInvoice(order)}
+>
+  Download Invoice
+</button>
 
   <button
     type="button"

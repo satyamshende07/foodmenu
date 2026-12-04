@@ -4947,4 +4947,32 @@ footer h2 {
   }
 }
 
+/* DOWNLOAD INVOICE BUTTON */
+
+.download-invoice-btn {
+  background: var(--premium-gold);
+  color: #11100e;
+  border: 1px solid var(--premium-gold);
+  padding: 10px 16px;
+  border-radius: 7px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s ease;
+}
+
+.download-invoice-btn:hover {
+  background: #dfc18a;
+  border-color: #dfc18a;
+  transform: translateY(-2px);
+}
+
+.download-invoice-btn:active {
+  transform: translateY(0);
+}
+
+@media (max-width: 600px) {
+  .order-actions .download-invoice-btn {
+    width: 100%;
+  }
+}
 
