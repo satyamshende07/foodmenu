@@ -6,19 +6,21 @@ export const loginUser = async (username, password) => {
     username,
     password,
   });
-  
 
   return response.data;
 };
+
 // Register a new user
-export const registerUser = async (username, password) => {
+export const registerUser = async (username, email, password) => {
   const response = await api.post("/auth/register", {
     username,
+    email,
     password,
   });
 
   return response.data;
 };
+
 export const getUserProfile = async () => {
   const response = await api.get("/auth/profile");
   return response.data;

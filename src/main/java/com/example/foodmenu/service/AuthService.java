@@ -32,20 +32,66 @@ public class AuthService {
 
     }
 
+
     // User Registration
     public void register(RegisterRequestDTO request) {
 
-        if (userRepository.existsByUsername(request.getUsername())) {
+        String username = request.getUsername() == null
+                ? ""
+                : request.getUsername().trim();
+
+        String email = request.getEmail() == null
+                ? ""
+                : request.getEmail().trim().toLowerCase();
+
+        String password = request.getPassword();
+
+        // Validate username
+        if (username.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Username cannot be empty"
+            );
+        }
+
+        // Validate email
+        if (email.isBlank() ||
+                !email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please enter a valid email address"
+            );
+        }
+
+        // Validate password
+        if (password == null || password.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password cannot be empty"
+            );
+        }
+
+        // Check duplicate username
+        if (userRepository.existsByUsername(username)) {
             throw new ResponseStatusException(
                     HttpStatus.CONFLICT,
                     "Username already exists"
             );
         }
 
+        // Check duplicate email
+        if (userRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already registered"
+            );
+        }
+
         User user = new User();
 
-        user.setUsername(request.getUsername());
-        user.setPassword(passwordEncoder.encode(request.getPassword()));
+        user.setUsername(username);
+        user.setEmail(email);
+        user.setPassword(passwordEncoder.encode(password));
         user.setRole("USER");
 
         userRepository.save(user);

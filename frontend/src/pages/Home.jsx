@@ -256,7 +256,7 @@ const handleReservation = async (event) => {
        <FoodList
   cart={cart}
   setCart={setCart}
-  limit={6}
+  limit={4}
 />
 
 <div className="view-full-menu">
