@@ -4976,3 +4976,32 @@ footer h2 {
   }
 }
 
+
+.reservation-container {
+  position: relative;
+}
+
+.reservation-close-btn {
+  position: absolute;
+  top: 20px;
+  right: 25px;
+  width: 38px;
+  height: 38px;
+  border: 1px solid var(--premium-gold);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--premium-gold);
+  font-size: 28px;
+  line-height: 1;
+  cursor: pointer;
+  transition: all 0.3s ease;
+  z-index: 5;
+}
+
+.reservation-close-btn:hover {
+  background: var(--premium-burgundy);
+  color: white;
+  border-color: var(--premium-burgundy);
+}
+
+

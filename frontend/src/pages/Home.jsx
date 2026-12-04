@@ -19,58 +19,57 @@ function Home({
   const [reservationMessage, setReservationMessage] = useState("");
   const [reservationMessageType, setReservationMessageType] = useState("");
 
+  // Control reservation form visibility
+  const [showReservation, setShowReservation] = useState(false);
+
   // Handle table reservation
-  
+  const handleReservation = async (event) => {
+    event.preventDefault();
 
-const handleReservation = async (event) => {
-  event.preventDefault();
+    const form = event.currentTarget;
+    const formData = new FormData(form);
 
-  const form = event.currentTarget;
-  const formData = new FormData(form);
+    const reservationData = {
+      customerName: formData.get("customerName"),
+      mobileNumber: formData.get("mobileNumber"),
+      email: formData.get("email"),
+      reservationDate: formData.get("reservationDate"),
+      reservationTime: `${formData.get("reservationTime")}:00`,
+      guests: Number(formData.get("guests")),
+      specialRequest: formData.get("specialRequest"),
+    };
 
-  const reservationData = {
-    customerName: formData.get("customerName"),
-    mobileNumber: formData.get("mobileNumber"),
-    email: formData.get("email"),
-    reservationDate: formData.get("reservationDate"),
-    reservationTime: `${formData.get("reservationTime")}:00`,
-    guests: Number(formData.get("guests")),
-    specialRequest: formData.get("specialRequest"),
+    setReservationLoading(true);
+    setReservationMessage("");
+    setReservationMessageType("");
+
+    try {
+      const response = await api.post(
+        "/reservations",
+        reservationData
+      );
+
+      setReservationMessage(
+        `Reservation submitted successfully! ID: ${response.data.id}`
+      );
+
+      setReservationMessageType("success");
+      form.reset();
+
+    } catch (error) {
+      console.error("Reservation failed:", error);
+
+      setReservationMessage(
+        error.response?.data?.message ||
+        "Unable to submit your reservation. Please try again."
+      );
+
+      setReservationMessageType("error");
+
+    } finally {
+      setReservationLoading(false);
+    }
   };
-
-  setReservationLoading(true);
-  setReservationMessage("");
-  setReservationMessageType("");
-
-  try {
-    const response = await api.post(
-      "/reservations",
-      reservationData
-    );
-
-    setReservationMessage(
-      `Reservation submitted successfully! ID: ${response.data.id}`
-    );
-    setReservationMessageType("success");
-
-    form.reset();
-
-  } catch (error) {
-    console.error("Reservation failed:", error);
-
-    setReservationMessage(
-      error.response?.data?.message ||
-      "Unable to submit your reservation. Please try again."
-    );
-
-    setReservationMessageType("error");
-
-  } finally {
-    setReservationLoading(false);
-  }
-};
-
-
 
   return (
     <>
@@ -99,9 +98,22 @@ const handleReservation = async (event) => {
               View Menu
             </a>
 
-            <a href="#reservation" className="secondary-button">
+            <button
+              type="button"
+              className="secondary-button"
+              onClick={() => {
+                setShowReservation(true);
+
+                setTimeout(() => {
+                  document.getElementById("reservation")?.scrollIntoView({
+                    behavior: "smooth",
+                    block: "start",
+                  });
+                }, 0);
+              }}
+            >
               Book A Table
-            </a>
+            </button>
           </div>
         </div>
 
@@ -114,156 +126,177 @@ const handleReservation = async (event) => {
       </section>
 
       {/* Table Reservation */}
-      <section className="reservation-section" id="reservation">
-        <div className="reservation-container">
+      {showReservation && (
+        <section
+          className="reservation-section"
+          id="reservation"
+        >
+          <div className="reservation-container">
 
-          <p className="section-tag">DINE WITH US</p>
-
-          <h2>Reserve Your Table</h2>
-
-          <p className="reservation-description">
-            Join us for a memorable dining experience at Crave & Co.
-          </p>
-
-          <form
-            className="reservation-form"
-            onSubmit={handleReservation}
-          >
-
-            <div className="reservation-input-group">
-              <label htmlFor="customerName">Full Name</label>
-              <input
-                type="text"
-                id="customerName"
-                name="customerName"
-                placeholder="Enter your name"
-                required
-              />
-            </div>
-
-            <div className="reservation-input-group">
-              <label htmlFor="mobileNumber">Mobile Number</label>
-              <input
-                type="tel"
-                id="mobileNumber"
-                name="mobileNumber"
-                placeholder="Enter mobile number"
-                pattern="[0-9]{10}"
-                maxLength="10"
-                required
-              />
-            </div>
-
-<div className="reservation-input-group">
-  <label htmlFor="email">Email Address</label>
-  <input
-    type="email"
-    id="email"
-    name="email"
-    placeholder="Enter your email address"
-    required
-  />
-</div>
-
-
-            <div className="reservation-input-group">
-              <label htmlFor="reservationDate">Reservation Date</label>
-              <input
-                type="date"
-                id="reservationDate"
-                name="reservationDate"
-                min={new Date().toLocaleDateString("en-CA")}
-                required
-              />
-            </div>
-
-            <div className="reservation-input-group">
-              <label htmlFor="reservationTime">Preferred Time</label>
-              <select
-                id="reservationTime"
-                name="reservationTime"
-                required
-                defaultValue=""
-              >
-                <option value="" disabled>Select time</option>
-                <option value="12:00">12:00 PM</option>
-                <option value="13:00">1:00 PM</option>
-                <option value="14:00">2:00 PM</option>
-                <option value="18:00">6:00 PM</option>
-                <option value="19:00">7:00 PM</option>
-                <option value="20:00">8:00 PM</option>
-                <option value="21:00">9:00 PM</option>
-              </select>
-            </div>
-
-            <div className="reservation-input-group">
-              <label htmlFor="guests">Number of Guests</label>
-              <select
-                id="guests"
-                name="guests"
-                defaultValue="2"
-                required
-              >
-                <option value="1">1 Guest</option>
-                <option value="2">2 Guests</option>
-                <option value="3">3 Guests</option>
-                <option value="4">4 Guests</option>
-                <option value="5">5 Guests</option>
-                <option value="6">6 Guests</option>
-                <option value="7">7 Guests</option>
-                <option value="8">8 Guests</option>
-              </select>
-            </div>
-
-            <div className="reservation-input-group">
-              <label htmlFor="specialRequest">Special Requests</label>
-              <textarea
-                id="specialRequest"
-                name="specialRequest"
-                placeholder="Any special requests? (Optional)"
-                rows="3"
-              />
-            </div>
-
-            {reservationMessage && (
-              <div
-                className={`reservation-message ${reservationMessageType}`}
-                role="alert"
-              >
-                {reservationMessage}
-              </div>
-            )}
-
+            {/* Close Reservation Button */}
             <button
-              type="submit"
-              className="reservation-submit-btn"
-              disabled={reservationLoading}
+              type="button"
+              className="reservation-close-btn"
+              onClick={() => setShowReservation(false)}
+              aria-label="Close reservation form"
+              title="Close"
             >
-              {reservationLoading
-                ? "Submitting Reservation..."
-                : "Reserve Now"}
+              ×
             </button>
 
-          </form>
-        </div>
-      </section>
+            <p className="section-tag">DINE WITH US</p>
+
+            <h2>Reserve Your Table</h2>
+
+            <p className="reservation-description">
+              Join us for a memorable dining experience at Crave & Co.
+            </p>
+
+            <form
+              className="reservation-form"
+              onSubmit={handleReservation}
+            >
+
+              <div className="reservation-input-group">
+                <label htmlFor="customerName">Full Name</label>
+                <input
+                  type="text"
+                  id="customerName"
+                  name="customerName"
+                  placeholder="Enter your name"
+                  required
+                />
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="mobileNumber">Mobile Number</label>
+                <input
+                  type="tel"
+                  id="mobileNumber"
+                  name="mobileNumber"
+                  placeholder="Enter mobile number"
+                  pattern="[0-9]{10}"
+                  maxLength="10"
+                  required
+                />
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="email">Email Address</label>
+                <input
+                  type="email"
+                  id="email"
+                  name="email"
+                  placeholder="Enter your email address"
+                  required
+                />
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="reservationDate">
+                  Reservation Date
+                </label>
+                <input
+                  type="date"
+                  id="reservationDate"
+                  name="reservationDate"
+                  min={new Date().toLocaleDateString("en-CA")}
+                  required
+                />
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="reservationTime">
+                  Preferred Time
+                </label>
+                <select
+                  id="reservationTime"
+                  name="reservationTime"
+                  required
+                  defaultValue=""
+                >
+                  <option value="" disabled>Select time</option>
+                  <option value="12:00">12:00 PM</option>
+                  <option value="13:00">1:00 PM</option>
+                  <option value="14:00">2:00 PM</option>
+                  <option value="18:00">6:00 PM</option>
+                  <option value="19:00">7:00 PM</option>
+                  <option value="20:00">8:00 PM</option>
+                  <option value="21:00">9:00 PM</option>
+                </select>
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="guests">Number of Guests</label>
+                <select
+                  id="guests"
+                  name="guests"
+                  defaultValue="2"
+                  required
+                >
+                  <option value="1">1 Guest</option>
+                  <option value="2">2 Guests</option>
+                  <option value="3">3 Guests</option>
+                  <option value="4">4 Guests</option>
+                  <option value="5">5 Guests</option>
+                  <option value="6">6 Guests</option>
+                  <option value="7">7 Guests</option>
+                  <option value="8">8 Guests</option>
+                </select>
+              </div>
+
+              <div className="reservation-input-group">
+                <label htmlFor="specialRequest">
+                  Special Requests
+                </label>
+                <textarea
+                  id="specialRequest"
+                  name="specialRequest"
+                  placeholder="Any special requests? (Optional)"
+                  rows="3"
+                />
+              </div>
+
+              {reservationMessage && (
+                <div
+                  className={`reservation-message ${reservationMessageType}`}
+                  role="alert"
+                >
+                  {reservationMessage}
+                </div>
+              )}
+
+              <button
+                type="submit"
+                className="reservation-submit-btn"
+                disabled={reservationLoading}
+              >
+                {reservationLoading
+                  ? "Submitting Reservation..."
+                  : "Reserve Now"}
+              </button>
+
+            </form>
+          </div>
+        </section>
+      )}
 
       {/* Popular Dishes */}
       <section className="menu-section" id="menu">
         <p className="section-tag">OUR SPECIALITIES</p>
         <h2>Popular Dishes</h2>
 
-       <FoodList
-  cart={cart}
-  setCart={setCart}
-  limit={4}
-/>
+        <FoodList
+          cart={cart}
+          setCart={setCart}
+          limit={4}
+        />
 
-<div className="view-full-menu">
-  <a href="/menu" className="view-menu-button">
-    View Full Menu →
-  </a>
-</div>
+        <div className="view-full-menu">
+          <a href="/menu" className="view-menu-button">
+            View Full Menu →
+          </a>
+        </div>
       </section>
 
       {/* Login and Registration */}
