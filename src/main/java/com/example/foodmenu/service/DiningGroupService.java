@@ -173,6 +173,62 @@ public class DiningGroupService {
         return diningGroupRepository.save(group);
     }
 
+
+    // Leave a dining group
+    public DiningGroup leaveGroup(String groupCode, String username) {
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        DiningGroup group = diningGroupRepository
+                .findByGroupCode(groupCode.toUpperCase())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Dining group not found"
+                ));
+
+        // Check whether the user is a member
+        boolean isMember = group.getMembers().stream()
+                .anyMatch(member ->
+                        member.getUserId().equals(user.getId())
+                );
+
+        if (!isMember) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You are not a member of this dining group"
+            );
+        }
+
+        boolean isHost = group.getHostUserId().equals(user.getId());
+
+        // Remove the user from the group
+        group.getMembers().removeIf(member ->
+                member.getUserId().equals(user.getId())
+        );
+
+        // If no members remain, close the group
+        if (group.getMembers().isEmpty()) {
+            group.setStatus("CLOSED");
+        }
+        // If the host leaves, transfer ownership
+        else if (isHost) {
+
+            DiningGroup.GroupMember newHost =
+                    group.getMembers().get(0);
+
+            group.setHostUserId(newHost.getUserId());
+            group.setHostUsername(newHost.getUsername());
+        }
+
+        return diningGroupRepository.save(group);
+    }
+
+
+
     // Generate unique invitation code
     private String generateGroupCode() {
 

@@ -23,6 +23,8 @@ function MyAddresses() {
   const [formData, setFormData] = useState(initialForm);
   const [saving, setSaving] = useState(false);
   const [editingAddressId, setEditingAddressId] = useState(null);
+  const [detectingLocation, setDetectingLocation] = useState(false);
+const [locationMessage, setLocationMessage] = useState("");
 
   const fetchAddresses = async () => {
     try {
@@ -39,6 +41,77 @@ function MyAddresses() {
   useEffect(() => {
     fetchAddresses();
   }, []);
+
+  const handleUseCurrentLocation = () => {
+  if (!navigator.geolocation) {
+    setLocationMessage("Geolocation is not supported by your browser.");
+    return;
+  }
+
+  setDetectingLocation(true);
+  setLocationMessage("");
+
+  navigator.geolocation.getCurrentPosition(
+   async (position) => {
+  try {
+    const latitude = position.coords.latitude;
+    const longitude = position.coords.longitude;
+
+    const response = await fetch(
+      `https://nominatim.openstreetmap.org/reverse?format=jsonv2&lat=${latitude}&lon=${longitude}`
+    );
+
+    if (!response.ok) {
+      throw new Error("Unable to fetch address.");
+    }
+
+    const data = await response.json();
+    const address = data.address || {};
+
+    setFormData((previous) => ({
+      ...previous,
+      houseNumber: address.house_number || previous.houseNumber,
+      street:
+        address.road ||
+        address.pedestrian ||
+        address.residential ||
+        previous.street,
+      landmark:
+        address.suburb ||
+        address.neighbourhood ||
+        previous.landmark,
+      city:
+        address.city ||
+        address.town ||
+        address.village ||
+        previous.city,
+      state: address.state || previous.state,
+      pincode: address.postcode || previous.pincode,
+    }));
+
+    setLocationMessage("Address detected! Please review the details.");
+  } catch (error) {
+    console.error("Reverse geocoding error:", error);
+    setLocationMessage("Unable to convert location into an address. Please enter it manually.");
+  } finally {
+    setDetectingLocation(false);
+  }
+},
+    (error) => {
+      console.error("Location error:", error);
+
+      setDetectingLocation(false);
+      setLocationMessage(
+        "Unable to detect location. Please allow location permission."
+      );
+    },
+    {
+      enableHighAccuracy: true,
+      timeout: 10000,
+      maximumAge: 0,
+    }
+  );
+};
 
   const handleChange = (event) => {
     const { name, value, type, checked } = event.target;
@@ -146,6 +219,19 @@ const handleSetDefault = async (addressId) => {
       {showForm && (
         <form onSubmit={handleSubmit} className="address-form">
           <h2>{editingAddressId ? "Edit Address" : "Add New Address"}</h2>
+          <button
+  type="button"
+  onClick={handleUseCurrentLocation}
+  disabled={detectingLocation}
+>
+  {detectingLocation
+    ? "Detecting Location..."
+    : "📍 Use My Current Location"}
+</button>
+
+{locationMessage && (
+  <p>{locationMessage}</p>
+)}
 
           <label>Address Type</label>
           <select

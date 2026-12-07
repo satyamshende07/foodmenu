@@ -378,6 +378,50 @@ function CraveTogether() {
 
     };
 
+    // Leave the current dining group
+    const leaveGroup = async () => {
+
+        if (!activeGroup) return;
+
+        const confirmed = window.confirm(
+            isHost
+                ? "You are the host. If you leave, the first remaining member will become the new host. Do you want to continue?"
+                : "Are you sure you want to leave this dining group?"
+        );
+
+        if (!confirmed) return;
+
+        try {
+            setLoading(true);
+            setMessage("");
+            setError("");
+
+            await api.post(
+                `/dining-groups/${activeGroup.groupCode}/leave`
+            );
+
+            // Disconnect from the group and clear its local data
+            localStorage.removeItem("activeDiningGroup");
+            setCreatedGroup(null);
+            setJoinedGroup(null);
+            setGroupCart(null);
+            setGroupVotes([]);
+            setFoods([]);
+
+            setMessage(
+                "You have left the dining group. You can create or join another group."
+            );
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to leave the dining group. Please try again."
+            );
+        } finally {
+            setLoading(false);
+        }
+    };
+
     // Close dining group (Host only)
 const closeGroup = async () => {
 
@@ -789,6 +833,15 @@ const closeGroup = async () => {
                         <p>
                             Status: {activeGroup.status}
                         </p>
+
+                        {/* Leave Group */}
+                        <button
+                            className="ct-close-button"
+                            onClick={leaveGroup}
+                            disabled={loading}
+                        >
+                            {loading ? "Please wait..." : "Leave Group"}
+                        </button>
 
                         {/* Close Group - Host Only */}
                         {isHost && activeGroup.status === "OPEN" && (

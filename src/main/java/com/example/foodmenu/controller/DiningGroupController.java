@@ -66,5 +66,19 @@ public class DiningGroupController {
                 authentication.getName()
         );
     }
+
+
+    // Leave a dining group
+    @PostMapping("/{groupCode}/leave")
+    public DiningGroup leaveGroup(
+            @PathVariable String groupCode,
+            Authentication authentication) {
+
+        return diningGroupService.leaveGroup(
+                groupCode,
+                authentication.getName()
+        );
+    }
+
 }
 
