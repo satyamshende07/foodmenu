@@ -363,3 +363,48 @@
 .ct-food-card button {
     margin-bottom: 20px;
 }
+
+
+/* Create New Group Button */
+.ct-new-group-button {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 10px;
+    margin-top: 18px;
+    padding: 13px 26px;
+
+    background: var(--premium-burgundy);
+    color: var(--premium-text);
+
+    border: 1px solid var(--premium-gold);
+    border-radius: 8px;
+
+    font-size: 15px;
+    font-weight: 600;
+    letter-spacing: 0.4px;
+
+    cursor: pointer;
+    transition: all 0.3s ease;
+}
+
+.ct-new-group-button span {
+    font-size: 21px;
+    color: var(--premium-gold);
+}
+
+.ct-new-group-button:hover:not(:disabled) {
+    background: var(--premium-burgundy-hover);
+    border-color: var(--premium-gold);
+    transform: translateY(-2px);
+    box-shadow: 0 5px 18px rgba(132, 45, 58, 0.3);
+}
+
+.ct-new-group-button:active {
+    transform: translateY(0);
+}
+
+.ct-new-group-button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+}

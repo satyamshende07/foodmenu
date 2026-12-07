@@ -329,42 +329,45 @@ function CraveTogether() {
     };
 
     // Close dining group (Host only)
-    const closeGroup = async () => {
+const closeGroup = async () => {
 
-        if (!activeGroup) return;
+    if (!activeGroup) return;
 
-        try {
+    try {
+        setLoading(true);
+        setMessage("");
+        setError("");
 
-            setLoading(true);
-            setMessage("");
-            setError("");
+        await api.put(
+            `/dining-groups/${activeGroup.groupCode}/close`
+        );
 
-            const response = await api.put(
-                `/dining-groups/${activeGroup.groupCode}/close`
-            );
+        // Clear the active group from the frontend
+        setCreatedGroup(null);
+        setJoinedGroup(null);
 
-            if (createdGroup) {
-                setCreatedGroup(response.data);
-            } else {
-                setJoinedGroup(response.data);
-            }
+        // Clear saved group from browser storage
+        localStorage.removeItem("activeDiningGroup");
 
-            setMessage("Your dining group has been closed!");
+        // Clear cart and food menu
+        setGroupCart(null);
+        setFoods([]);
 
-        } catch (err) {
+        setMessage(
+            "Your dining group has been closed. You can create or join another group."
+        );
 
-            setError(
-                err.response?.data?.message ||
-                "Unable to close group. Please try again."
-            );
+    } catch (err) {
 
-        } finally {
+        setError(
+            err.response?.data?.message ||
+            "Unable to close group. Please try again."
+        );
 
-            setLoading(false);
-
-        }
-
-    };
+    } finally {
+        setLoading(false);
+    }
+};
 
     // Add food to shared group cart
     const addFoodToCart = async (foodId) => {
@@ -660,9 +663,30 @@ function CraveTogether() {
 
                         {activeGroup.status === "CLOSED" && (
 
-                            <p className="ct-closed-message">
-                                This dining group is closed.
-                            </p>
+                            <div className="ct-closed-actions">
+                                <p className="ct-closed-message">
+                                    This dining group is closed.
+                                </p>
+
+                                <p>
+                                    You can start a fresh dining group and invite
+                                    your friends with a new invitation code.
+                                </p>
+
+                                <button
+    className="ct-new-group-button"
+    onClick={createGroup}
+    disabled={loading}
+>
+    {loading ? (
+        "Creating Group..."
+    ) : (
+        <>
+            <span>＋</span> Create New Group
+        </>
+    )}
+</button>
+                            </div>
 
                         )}
 
