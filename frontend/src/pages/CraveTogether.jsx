@@ -860,6 +860,9 @@ const closeGroup = async () => {
 
                     </section>
 
+                    {/* Active group features are available only while the group is open */}
+                    {activeGroup.status === "OPEN" && (
+                        <>
                     {/* Shared Group Cart - ABOVE FOOD MENU */}
                     <section className="ct-cart-section">
 
@@ -1251,6 +1254,8 @@ const closeGroup = async () => {
                         )}
 
                     </section>
+                        </>
+                    )}
 
                 </>
 
