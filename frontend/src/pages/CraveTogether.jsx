@@ -1,6 +1,7 @@
 
 import { useState, useEffect } from "react";
 import api from "../services/api";
+import createGroupWebSocket from "../services/groupWebSocketService";
 import "./CraveTogether.css";
 
 // Food image paths
@@ -165,6 +166,41 @@ function CraveTogether() {
         }
 
     }, [activeGroup?.groupCode]);
+
+    // Connect to real-time shared group cart
+    useEffect(() => {
+
+        if (
+            !activeGroup?.groupCode ||
+            activeGroup.status !== "OPEN" ||
+            !currentUser
+        ) {
+            return;
+        }
+
+        let client;
+
+        try {
+            client = createGroupWebSocket(
+                activeGroup.groupCode,
+                (updatedCart) => {
+                    console.log("Received real-time cart update:", updatedCart);
+                    setGroupCart(updatedCart);
+                }
+            );
+        } catch (err) {
+            console.error("Unable to connect to group WebSocket:", err);
+            setError("Unable to connect to real-time group updates.");
+        }
+
+        // Disconnect when the group changes or component unmounts
+        return () => {
+            if (client) {
+                client.deactivate();
+            }
+        };
+
+    }, [activeGroup?.groupCode, activeGroup?.status, currentUser]);
 
     // Fetch food menu and shared cart
     useEffect(() => {

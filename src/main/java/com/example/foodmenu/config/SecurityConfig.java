@@ -139,6 +139,8 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        .requestMatchers("/ws", "/ws/**").permitAll()
+
                         // Everything else requires authentication
                         .anyRequest().authenticated()
                 )
