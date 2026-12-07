@@ -37,6 +37,7 @@ function CraveTogether() {
 
     const [foods, setFoods] = useState([]);
     const [groupCart, setGroupCart] = useState(null);
+    const [groupVotes, setGroupVotes] = useState([]);
 
     const [loading, setLoading] = useState(false);
     const [cartLoading, setCartLoading] = useState(false);
@@ -186,6 +187,10 @@ function CraveTogether() {
                 (updatedCart) => {
                     console.log("Received real-time cart update:", updatedCart);
                     setGroupCart(updatedCart);
+                },
+                (updatedVotes) => {
+                    console.log("Received real-time voting update:", updatedVotes);
+                    setGroupVotes(updatedVotes);
                 }
             );
         } catch (err) {
@@ -208,6 +213,7 @@ function CraveTogether() {
         if (!activeGroup?.groupCode) {
             setFoods([]);
             setGroupCart(null);
+            setGroupVotes([]);
             return;
         }
 
@@ -218,12 +224,16 @@ function CraveTogether() {
                 setCartLoading(true);
                 setError("");
 
-                const [foodResponse, cartResponse] = await Promise.all([
+                const [foodResponse, cartResponse, votesResponse] = await Promise.all([
 
                     api.get("/all-food"),
 
                     api.get(
                         `/dining-groups/${activeGroup.groupCode}/cart`
+                    ),
+
+                    api.get(
+                        `/dining-groups/${activeGroup.groupCode}/votes`
                     )
 
                 ]);
@@ -232,6 +242,10 @@ function CraveTogether() {
 
                 setGroupCart(
                     cartResponse.data.data || cartResponse.data
+                );
+
+                setGroupVotes(
+                    votesResponse.data.data || votesResponse.data || []
                 );
 
             } catch (err) {
@@ -518,6 +532,98 @@ const closeGroup = async () => {
         }
 
     };
+
+
+    // Propose a food item for group voting
+    const proposeFood = async (foodId) => {
+
+        try {
+            setMessage("");
+            setError("");
+
+            const response = await api.post(
+                `/dining-groups/${activeGroup.groupCode}/votes/propose/${foodId}`
+            );
+
+            const newVote = response.data.data || response.data;
+
+            setGroupVotes((prevVotes) => [
+                ...prevVotes.filter(
+                    (vote) => vote.foodId !== newVote.foodId
+                ),
+                newVote
+            ]);
+
+            setMessage("Food proposed successfully!");
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to propose this food."
+            );
+        }
+    };
+
+
+    // Upvote, downvote or remove your vote
+    const castVote = async (foodId, voteType) => {
+
+        try {
+            setError("");
+
+            const response = await api.put(
+                `/dining-groups/${activeGroup.groupCode}/votes/${foodId}`,
+                null,
+                {
+                    params: {
+                        voteType
+                    }
+                }
+            );
+
+            const updatedVote = response.data.data || response.data;
+
+            setGroupVotes((prevVotes) =>
+                prevVotes.map((vote) =>
+                    vote.foodId === foodId ? updatedVote : vote
+                )
+            );
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to submit your vote."
+            );
+        }
+    };
+
+
+    // Delete a food proposal
+    const deleteProposal = async (foodId) => {
+
+        try {
+            setError("");
+
+            await api.delete(
+                `/dining-groups/${activeGroup.groupCode}/votes/${foodId}`
+            );
+
+            setGroupVotes((prevVotes) =>
+                prevVotes.filter(
+                    (vote) => vote.foodId !== foodId
+                )
+            );
+
+            setMessage("Food proposal deleted successfully!");
+
+        } catch (err) {
+            setError(
+                err.response?.data?.message ||
+                "Unable to delete this proposal."
+            );
+        }
+    };
+
 
     const cartItems = groupCart?.items || [];
     const cartTotal = groupCart?.totalAmount || 0;
@@ -915,6 +1021,137 @@ const closeGroup = async () => {
 
                     </section>
 
+
+{/* Group Food Voting */}
+<section className="ct-voting-section">
+
+    <div className="ct-menu-heading">
+        <h2>Group Food Voting</h2>
+        <p>
+            Decide together! Vote for the dishes your group wants.
+        </p>
+    </div>
+
+    {groupVotes.length === 0 ? (
+
+        <div className="ct-empty-cart">
+            <h3>No food proposals yet</h3>
+            <p>
+                Propose dishes from the food menu below
+                to start voting.
+            </p>
+        </div>
+
+    ) : (
+
+        <div className="ct-food-grid">
+
+            {groupVotes.map((vote) => {
+
+                const upvotes =
+                    vote.upvotedByUserIds || [];
+
+                const downvotes =
+                    vote.downvotedByUserIds || [];
+
+                const myUpvote =
+                    upvotes.includes(currentUser?.id);
+
+                const myDownvote =
+                    downvotes.includes(currentUser?.id);
+
+                const canDelete =
+                    vote.proposedByUserId === currentUser?.id ||
+                    isHost;
+
+                return (
+
+                    <div
+                        className="ct-food-card"
+                        key={vote.id}
+                    >
+
+                        <div className="ct-food-content">
+
+                            <h3>{vote.foodName}</h3>
+
+                            <p className="ct-food-price">
+                                ₹{Number(vote.price).toFixed(2)}
+                            </p>
+
+                            <p>
+                                Proposed by: {vote.proposedByUsername}
+                            </p>
+
+                            <div className="ct-vote-counts">
+
+                                <span>
+                                    👍 {upvotes.length}
+                                </span>
+
+                                <span>
+                                    👎 {downvotes.length}
+                                </span>
+
+                            </div>
+
+                            <div className="ct-vote-controls">
+
+                                <button
+                                    onClick={() =>
+                                        castVote(
+                                            vote.foodId,
+                                            myUpvote ? "NONE" : "UP"
+                                        )
+                                    }
+                                    disabled={activeGroup.status !== "OPEN"}
+                                >
+                                    {myUpvote ? "Remove Upvote" : "👍 Upvote"}
+                                </button>
+
+                                <button
+                                    onClick={() =>
+                                        castVote(
+                                            vote.foodId,
+                                            myDownvote ? "NONE" : "DOWN"
+                                        )
+                                    }
+                                    disabled={activeGroup.status !== "OPEN"}
+                                >
+                                    {myDownvote ? "Remove Downvote" : "👎 Downvote"}
+                                </button>
+
+                            </div>
+
+                            {canDelete && (
+
+                                <button
+                                    className="ct-remove-button"
+                                    onClick={() =>
+                                        deleteProposal(vote.foodId)
+                                    }
+                                    disabled={activeGroup.status !== "OPEN"}
+                                >
+                                    Delete Proposal
+                                </button>
+
+                            )}
+
+                        </div>
+
+                    </div>
+
+                );
+
+            })}
+
+        </div>
+
+    )}
+
+</section>
+
+
                     {/* Food Menu */}
                     <section className="ct-menu-section">
 
@@ -977,6 +1214,24 @@ const closeGroup = async () => {
                                             }
                                         >
                                             Add to Group Cart
+                                        </button>
+
+                                        <button
+                                            onClick={() =>
+                                                proposeFood(food.id)
+                                            }
+                                            disabled={
+                                                activeGroup.status !== "OPEN" ||
+                                                groupVotes.some(
+                                                    (vote) => vote.foodId === food.id
+                                                )
+                                            }
+                                        >
+                                            {groupVotes.some(
+                                                (vote) => vote.foodId === food.id
+                                            )
+                                                ? "Already Proposed"
+                                                : "Propose for Voting"}
                                         </button>
 
                                     </div>
