@@ -6212,4 +6212,230 @@ footer p {
 }
 
 
+/* =========================================
+   DELIVERY PARTNER MANAGEMENT - ADMIN
+========================================= */
+
+.admin-dashboard .delivery-partner-management {
+  background: #1b1916;
+  border: 1px solid rgba(201, 169, 110, 0.4);
+  border-radius: 16px;
+  padding: 28px;
+  margin-bottom: 30px;
+}
+
+.admin-dashboard .delivery-partner-management h2 {
+  color: #c9a96e;
+  font-size: 25px;
+  margin-bottom: 22px;
+}
+
+/* Add Partner Button */
+
+.admin-dashboard .add-delivery-partner-btn {
+  background: #842d3a;
+  color: #f5f0e8;
+  border: 1px solid #842d3a;
+  padding: 12px 22px;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: 0.25s ease;
+}
+
+.admin-dashboard .add-delivery-partner-btn:hover {
+  background: #a13b4a;
+  transform: translateY(-2px);
+}
+
+/* Registration Form */
+
+.admin-dashboard .delivery-partner-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  max-width: 650px;
+  margin: 25px 0;
+  padding: 25px;
+  background: #211d19;
+  border: 1px solid rgba(201, 169, 110, 0.3);
+  border-radius: 12px;
+}
+
+.admin-dashboard .delivery-partner-form h3 {
+  color: #c9a96e;
+  margin-bottom: 10px;
+}
+
+.admin-dashboard .delivery-partner-form label {
+  color: #e8d9c0;
+  font-weight: 600;
+}
+
+.admin-dashboard .delivery-partner-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 12px 14px;
+  background: #11100e;
+  color: #f5f0e8;
+  border: 1px solid #574633;
+  border-radius: 8px;
+  outline: none;
+}
+
+.admin-dashboard .delivery-partner-form input:focus {
+  border-color: #c9a96e;
+  box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.12);
+}
+
+.admin-dashboard .delivery-partner-form button {
+  background: #842d3a;
+  color: white;
+  padding: 12px 20px;
+  border: none;
+  border-radius: 8px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.admin-dashboard .delivery-partner-form button:hover {
+  background: #a13b4a;
+}
+
+.admin-dashboard .delivery-partner-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* Registered Partners */
+
+.admin-dashboard .registered-partners {
+  margin-top: 32px;
+}
+
+.admin-dashboard .registered-partners h2 {
+  font-size: 22px;
+  color: #f5f0e8;
+  margin-bottom: 18px;
+}
+
+.admin-dashboard .delivery-partner-table-wrap {
+  width: 100%;
+  overflow-x: auto;
+  border-radius: 10px;
+}
+
+.admin-dashboard .delivery-partner-table {
+  width: 100%;
+  min-width: 550px;
+  border-collapse: collapse;
+  background: #211d19;
+}
+
+.admin-dashboard .delivery-partner-table th {
+  background: #30241e;
+  color: #c9a96e;
+  padding: 16px 18px;
+  text-align: left;
+  font-size: 15px;
+}
+
+.admin-dashboard .delivery-partner-table td {
+  padding: 16px 18px;
+  color: #f5f0e8;
+  border-bottom: 1px solid #49392d;
+  overflow-wrap: anywhere;
+}
+
+.admin-dashboard .delivery-partner-table tr:hover {
+  background: #29221d;
+}
+
+.admin-dashboard .delivery-partner-role {
+  display: inline-block;
+  padding: 6px 12px;
+  background: #332817;
+  color: #c9a96e;
+  border: 1px solid #8a682e;
+  border-radius: 20px;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+/* Order Assignment Dropdown */
+
+.admin-dashboard .partner-assignment-cell {
+  min-width: 180px;
+  max-width: 230px;
+}
+
+.admin-dashboard .delivery-partner-select {
+  width: 100%;
+  min-width: 150px;
+  padding: 10px 12px;
+  background: #211d19;
+  color: #f5f0e8;
+  border: 1px solid #927448;
+  border-radius: 8px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  outline: none;
+  transition: 0.25s ease;
+}
+
+.admin-dashboard .delivery-partner-select:hover,
+.admin-dashboard .delivery-partner-select:focus {
+  border-color: #c9a96e;
+  box-shadow: 0 0 0 2px rgba(201, 169, 110, 0.12);
+}
+
+.admin-dashboard .delivery-partner-select option {
+  background: #211d19;
+  color: #f5f0e8;
+}
+
+.admin-dashboard .delivery-partner-select:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Assigned Partner Name */
+
+.admin-dashboard .assigned-partner-name {
+  display: block;
+  margin-top: 9px;
+  color: #c9a96e;
+  font-size: 13px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.admin-dashboard .partner-assignment-cell small:not(.assigned-partner-name) {
+  display: block;
+  margin-top: 6px;
+  color: #b8afa3;
+}
+
+/* Responsive */
+
+@media (max-width: 768px) {
+  .admin-dashboard .delivery-partner-management {
+    padding: 18px;
+  }
+
+  .admin-dashboard .delivery-partner-form {
+    padding: 18px;
+  }
+
+  .admin-dashboard .partner-assignment-cell {
+    min-width: 165px;
+  }
+
+  .admin-dashboard .delivery-partner-table {
+    min-width: 500px;
+  }
+}
+
+
 

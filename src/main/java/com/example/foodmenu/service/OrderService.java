@@ -183,4 +183,172 @@ public class OrderService {
 
         return orderRepository.save(order);
     }
+
+    // Assign order to a delivery partner (Admin)
+    public Order assignDeliveryPartner(
+            String orderId,
+            String deliveryPartnerId) {
+
+        // Find the order
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        // Find the delivery partner
+        User partner = userRepository.findById(deliveryPartnerId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        // Verify that the selected user is a delivery partner
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Selected user is not a delivery partner"
+            );
+        }
+
+        // Prevent assignment of completed or cancelled orders
+        if (Set.of("DELIVERED", "CANCELLED")
+                .contains(order.getOrderStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Cannot assign a completed or cancelled order"
+            );
+        }
+
+        // Check whether the assignment has changed
+        boolean assignmentChanged =
+                !partner.getId().equals(order.getDeliveryPartnerId());
+
+        // Assign partner
+        order.setDeliveryPartnerId(partner.getId());
+        order.setDeliveryPartnerName(partner.getUsername());
+
+        // Save the assigned order first
+        Order savedOrder = orderRepository.save(order);
+
+        // Send email only for a new or changed assignment
+        if (assignmentChanged) {
+
+            if (partner.getEmail() != null
+                    && !partner.getEmail().isBlank()) {
+
+                try {
+                    emailService.sendDeliveryAssignmentNotification(
+                            partner.getEmail(),
+                            savedOrder,
+                            partner.getUsername()
+                    );
+
+                    System.out.println(
+                            "Delivery assignment email sent to: "
+                                    + partner.getEmail()
+                    );
+
+                } catch (Exception e) {
+                    System.err.println(
+                            "Delivery assignment email could not be sent: "
+                                    + e.getMessage()
+                    );
+                }
+
+            } else {
+                System.err.println(
+                        "Delivery partner does not have a registered email."
+                );
+            }
+        }
+
+        return savedOrder;
+    }
+
+    // Get orders assigned to the logged-in delivery partner
+    public List<Order> getMyAssignedOrders(String username) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        // Verify delivery partner role
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can access assigned orders"
+            );
+        }
+
+        return orderRepository.findByDeliveryPartnerId(partner.getId());
+    }
+
+    // Update delivery status (Delivery Partner)
+    public Order updateDeliveryStatus(
+            String orderId,
+            String username,
+            String status) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can update delivery status"
+            );
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        // Verify that this order belongs to the logged-in partner
+        if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to you"
+            );
+        }
+
+        // Partners can only update these delivery statuses
+        if (!Set.of("OUT_FOR_DELIVERY", "DELIVERED").contains(status)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid delivery status"
+            );
+        }
+
+        // Enforce delivery status sequence
+        if ("OUT_FOR_DELIVERY".equals(status)
+                && !"PREPARING".equals(order.getOrderStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only preparing orders can be marked out for delivery"
+            );
+        }
+
+        if ("DELIVERED".equals(status)
+                && !"OUT_FOR_DELIVERY".equals(order.getOrderStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only out-for-delivery orders can be marked delivered"
+            );
+        }
+
+        order.setOrderStatus(status);
+
+        return orderRepository.save(order);
+    }
 }

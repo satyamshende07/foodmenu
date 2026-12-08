@@ -17,6 +17,7 @@ const formatReservationTime = (time) => {
 
   const [hours, minutes] = time.split(":");
   const date = new Date();
+
   date.setHours(Number(hours), Number(minutes), 0, 0);
 
   return date.toLocaleTimeString("en-IN", {
@@ -34,17 +35,31 @@ function AdminDashboard() {
   const [complaints, setComplaints] = useState([]);
   const [reservations, setReservations] = useState([]);
 
+  // Delivery Partner States
+  const [deliveryPartners, setDeliveryPartners] = useState([]);
+  const [showPartnerForm, setShowPartnerForm] = useState(false);
+
+  const [partnerData, setPartnerData] = useState({
+    username: "",
+    email: "",
+    password: "",
+  });
+
+  const [creatingPartner, setCreatingPartner] = useState(false);
+  const [assigningOrder, setAssigningOrder] = useState({});
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  // Rejection modal state
-const [showRejectionModal, setShowRejectionModal] = useState(false);
-const [selectedReservationId, setSelectedReservationId] = useState(null);
 
-const [rejectionReason, setRejectionReason] = useState("");
-const [suggestedDate, setSuggestedDate] = useState("");
-const [suggestedTime, setSuggestedTime] = useState("");
+  // Rejection Modal States
+  const [showRejectionModal, setShowRejectionModal] = useState(false);
+  const [selectedReservationId, setSelectedReservationId] = useState(null);
 
-  // Fetch all admin dashboard data
+  const [rejectionReason, setRejectionReason] = useState("");
+  const [suggestedDate, setSuggestedDate] = useState("");
+  const [suggestedTime, setSuggestedTime] = useState("");
+
+  // Fetch all dashboard data
   useEffect(() => {
     const fetchAdminData = async () => {
       try {
@@ -55,6 +70,7 @@ const [suggestedTime, setSuggestedTime] = useState("");
           feedbackResponse,
           complaintsResponse,
           reservationsResponse,
+          partnersResponse,
         ] = await Promise.all([
           api.get("/users"),
           api.get("/all-food"),
@@ -62,6 +78,7 @@ const [suggestedTime, setSuggestedTime] = useState("");
           api.get("/feedback"),
           api.get("/complaints"),
           api.get("/reservations"),
+          api.get("/admin/delivery-partners"),
         ]);
 
         setUsers(usersResponse.data);
@@ -70,6 +87,8 @@ const [suggestedTime, setSuggestedTime] = useState("");
         setFeedback(feedbackResponse.data);
         setComplaints(complaintsResponse.data);
         setReservations(reservationsResponse.data);
+        setDeliveryPartners(partnersResponse.data || []);
+
       } catch (error) {
         console.error("Failed to fetch admin data:", error);
         setError("Unable to load dashboard data.");
@@ -81,7 +100,86 @@ const [suggestedTime, setSuggestedTime] = useState("");
     fetchAdminData();
   }, []);
 
-  // Update complaint status
+  // Create Delivery Partner
+  const handleCreatePartner = async (event) => {
+    event.preventDefault();
+
+    try {
+      setCreatingPartner(true);
+
+      const response = await api.post(
+        "/admin/delivery-partners",
+        partnerData
+      );
+
+      // Add newly created partner to the list
+      setDeliveryPartners((previousPartners) => [
+        ...previousPartners,
+        response.data,
+      ]);
+
+      alert("Delivery partner created successfully!");
+
+      setPartnerData({
+        username: "",
+        email: "",
+        password: "",
+      });
+
+      setShowPartnerForm(false);
+
+    } catch (error) {
+      console.error("Failed to create delivery partner:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to create delivery partner."
+      );
+    } finally {
+      setCreatingPartner(false);
+    }
+  };
+
+  // Assign Delivery Partner to Order
+  const handleAssignDeliveryPartner = async (orderId, deliveryPartnerId) => {
+    if (!deliveryPartnerId) return;
+
+    try {
+      setAssigningOrder((previous) => ({
+        ...previous,
+        [orderId]: true,
+      }));
+
+      const response = await api.put(
+        `/orders/${orderId}/assign-delivery-partner?deliveryPartnerId=${encodeURIComponent(deliveryPartnerId)}`
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId
+            ? response.data
+            : order
+        )
+      );
+
+      alert("Delivery partner assigned successfully!");
+
+    } catch (error) {
+      console.error("Failed to assign delivery partner:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to assign delivery partner."
+      );
+    } finally {
+      setAssigningOrder((previous) => ({
+        ...previous,
+        [orderId]: false,
+      }));
+    }
+  };
+
+  // Update Complaint Status
   const handleStatusChange = async (id, newStatus) => {
     try {
       await api.put(
@@ -95,13 +193,14 @@ const [suggestedTime, setSuggestedTime] = useState("");
             : item
         )
       );
+
     } catch (error) {
       console.error("Failed to update complaint status:", error);
       alert("Unable to update complaint status. Please try again.");
     }
   };
 
-  // Update order status
+  // Update Order Status
   const handleOrderStatusChange = async (id, newStatus) => {
     try {
       await api.put(
@@ -115,13 +214,14 @@ const [suggestedTime, setSuggestedTime] = useState("");
             : order
         )
       );
+
     } catch (error) {
       console.error("Failed to update order status:", error);
       alert("Unable to update order status. Please try again.");
     }
   };
 
-  // Open the rejection modal or update other reservation statuses
+  // Update Reservation Status
   const handleReservationStatusChange = async (id, newStatus) => {
     if (newStatus === "REJECTED") {
       setSelectedReservationId(id);
@@ -147,8 +247,13 @@ const [suggestedTime, setSuggestedTime] = useState("");
       );
 
       alert("Reservation status updated successfully.");
+
     } catch (error) {
-      console.error("Failed to update reservation status:", error.response?.data || error);
+      console.error(
+        "Failed to update reservation status:",
+        error.response?.data || error
+      );
+
       alert(
         error.response?.data?.message ||
         "Unable to update reservation status. Please try again."
@@ -156,17 +261,18 @@ const [suggestedTime, setSuggestedTime] = useState("");
     }
   };
 
-  // Submit rejection details from the modal
+  // Submit Reservation Rejection Details
   const handleRejectionSubmit = async (event) => {
     event.preventDefault();
 
     if (!rejectionReason.trim()) {
-      alert("Please enter a rejection reason.");
+      alert("Please enter a reason for rejection.");
       return;
     }
 
     try {
       const params = new URLSearchParams();
+
       params.append("status", "REJECTED");
       params.append("rejectionReason", rejectionReason.trim());
 
@@ -184,7 +290,9 @@ const [suggestedTime, setSuggestedTime] = useState("");
 
       setReservations((previousReservations) =>
         previousReservations.map((reservation) =>
-          reservation.id === selectedReservationId ? response.data : reservation
+          reservation.id === selectedReservationId
+            ? response.data
+            : reservation
         )
       );
 
@@ -194,9 +302,16 @@ const [suggestedTime, setSuggestedTime] = useState("");
       setSuggestedDate("");
       setSuggestedTime("");
 
-      alert("Reservation rejected successfully. Customer notification will be sent if email is configured.");
+      alert(
+        "Reservation rejected successfully. Customer notification will be sent if email is configured."
+      );
+
     } catch (error) {
-      console.error("Failed to reject reservation:", error.response?.data || error);
+      console.error(
+        "Failed to reject reservation:",
+        error.response?.data || error
+      );
+
       alert(
         error.response?.data?.message ||
         "Unable to reject reservation. Please try again."
@@ -204,6 +319,7 @@ const [suggestedTime, setSuggestedTime] = useState("");
     }
   };
 
+  // Cancel Reservation Rejection
   const handleRejectionCancel = () => {
     setShowRejectionModal(false);
     setSelectedReservationId(null);
@@ -261,311 +377,568 @@ const [suggestedTime, setSuggestedTime] = useState("");
 
       </div>
 
-      {/* Customer Feedback */}
-      <div className="admin-section">
-        <h2>Customer Feedback</h2>
+      {/* Delivery Partner Management */}
+      <div className="admin-section delivery-partner-management">
 
-        {feedback.length === 0 ? (
-          <p>No feedback available.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Rating</th>
-                <th>Message</th>
-                <th>Submitted At</th>
-              </tr>
-            </thead>
+        <h2>Delivery Partner Management</h2>
 
-            <tbody>
-              {feedback.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.rating} / 5</td>
-                  <td>{item.message}</td>
-                  <td>
-                    {item.createdAt
-                      ? new Date(item.createdAt).toLocaleString()
-                      : "N/A"}
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+        <button
+          type="button"
+          className="add-delivery-partner-btn"
+          onClick={() => setShowPartnerForm(!showPartnerForm)}
+        >
+          {showPartnerForm ? "Cancel" : "+ Add Delivery Partner"}
+        </button>
+
+        {/* Create Partner Form */}
+        {showPartnerForm && (
+          <form
+            onSubmit={handleCreatePartner}
+            className="delivery-partner-form"
+          >
+
+            <h3>Create Delivery Partner Account</h3>
+
+            <label>Username</label>
+
+            <input
+              type="text"
+              placeholder="Enter username"
+              value={partnerData.username}
+              onChange={(event) =>
+                setPartnerData({
+                  ...partnerData,
+                  username: event.target.value,
+                })
+              }
+              required
+            />
+
+            <label>Email</label>
+
+            <input
+              type="email"
+              placeholder="Enter email"
+              value={partnerData.email}
+              onChange={(event) =>
+                setPartnerData({
+                  ...partnerData,
+                  email: event.target.value,
+                })
+              }
+              required
+            />
+
+            <label>Password</label>
+
+            <input
+              type="password"
+              placeholder="Enter password"
+              value={partnerData.password}
+              onChange={(event) =>
+                setPartnerData({
+                  ...partnerData,
+                  password: event.target.value,
+                })
+              }
+              required
+            />
+
+            <button
+              type="submit"
+              disabled={creatingPartner}
+            >
+              {creatingPartner ? "Creating..." : "Create Partner"}
+            </button>
+
+          </form>
         )}
-      </div>
 
-      {/* User Management */}
-      <div className="admin-section">
-        <h2>User Management</h2>
+        {/* Registered Delivery Partners */}
+        <div className="registered-partners">
 
-        {users.length === 0 ? (
-          <p>No users available.</p>
-        ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>User ID</th>
-                <th>Username</th>
-                <th>Role</th>
-              </tr>
-            </thead>
+          <h2>Registered Delivery Partners</h2>
 
-            <tbody>
-              {users.map((user) => (
-                <tr key={user.id}>
-                  <td>{user.id}</td>
-                  <td>{user.username}</td>
-                  <td>
-                    <span className={`user-role ${user.role.toLowerCase()}`}>
-                      {user.role}
-                    </span>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        )}
+          {deliveryPartners.length === 0 ? (
+            <p>No delivery partners registered yet.</p>
+          ) : (
+            <div className="delivery-partner-table-wrap">
+
+              <table className="delivery-partner-table">
+
+                <thead>
+                  <tr>
+                    <th>Partner ID</th>
+                    <th>Username</th>
+                    <th>Role</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {deliveryPartners.map((partner) => (
+                    <tr key={partner.id}>
+                      <td>{partner.id}</td>
+                      <td>{partner.username}</td>
+                      <td>
+                        <span className="delivery-partner-role">
+                          {partner.role}
+                        </span>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+
+              </table>
+
+            </div>
+          )}
+
+        </div>
+
       </div>
 
       {/* Order Management */}
       <div className="admin-section">
+
         <h2>Order Management</h2>
 
         {orders.length === 0 ? (
           <p>No orders available.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Order ID</th>
-                <th>Customer</th>
-                <th>Food Items</th>
-                <th>Total Amount</th>
-                <th>Payment</th>
-                <th>Order Date</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+          <div className="admin-table-scroll">
 
-            <tbody>
-              {orders.map((order) => (
-                <tr key={order.id}>
-                  <td>{order.id}</td>
+            <table>
 
-                  <td>
-                    <strong>{order.customerName}</strong>
-                    <br />
-                    {order.mobileNumber}
-                  </td>
-
-                  <td>
-                    {order.items?.map((item, index) => (
-                      <div key={index}>
-                        {item.foodName} × {item.quantity}
-                      </div>
-                    ))}
-                  </td>
-
-                  <td>₹{order.totalAmount}</td>
-                  <td>{order.paymentMethod}</td>
-
-                  <td>
-                    {order.orderDate
-                      ? new Date(order.orderDate).toLocaleString()
-                      : "N/A"}
-                  </td>
-
-                  <td>
-                    <select
-                      className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
-                      value={order.orderStatus || "PENDING"}
-                      onChange={(event) =>
-                        handleOrderStatusChange(
-                          order.id,
-                          event.target.value
-                        )
-                      }
-                    >
-                      <option value="PENDING">Pending</option>
-                      <option value="CONFIRMED">Confirmed</option>
-                      <option value="PREPARING">Preparing</option>
-                      <option value="OUT_FOR_DELIVERY">
-                        Out for Delivery
-                      </option>
-                      <option value="DELIVERED">Delivered</option>
-                      <option value="CANCELLED">Cancelled</option>
-                    </select>
-                  </td>
+              <thead>
+                <tr>
+                  <th>Order ID</th>
+                  <th>Customer</th>
+                  <th>Food Items</th>
+                  <th>Total Amount</th>
+                  <th>Payment</th>
+                  <th>Order Date</th>
+                  <th>Status</th>
+                  <th>Delivery Partner</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {orders.map((order) => (
+                  <tr key={order.id}>
+
+                    <td>{order.id}</td>
+
+                    <td>
+                      <strong>{order.customerName}</strong>
+                      <br />
+                      {order.mobileNumber}
+                    </td>
+
+                    <td>
+                      {order.items?.map((item, index) => (
+                        <div key={index}>
+                          {item.foodName} × {item.quantity}
+                        </div>
+                      ))}
+                    </td>
+
+                    <td>₹{order.totalAmount}</td>
+
+                    <td>{order.paymentMethod}</td>
+
+                    <td>
+                      {order.orderDate
+                        ? new Date(order.orderDate).toLocaleString()
+                        : "N/A"}
+                    </td>
+
+                    <td>
+                      <select
+                        className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
+                        value={order.orderStatus || "PENDING"}
+                        onChange={(event) =>
+                          handleOrderStatusChange(
+                            order.id,
+                            event.target.value
+                          )
+                        }
+                      >
+                        <option value="PENDING">Pending</option>
+                        <option value="CONFIRMED">Confirmed</option>
+                        <option value="PREPARING">Preparing</option>
+                        <option value="OUT_FOR_DELIVERY">
+                          Out for Delivery
+                        </option>
+                        <option value="DELIVERED">Delivered</option>
+                        <option value="CANCELLED">Cancelled</option>
+                      </select>
+                    </td>
+
+                    {/* Delivery Partner Assignment */}
+                    <td className="partner-assignment-cell">
+
+                      <select
+                        className="delivery-partner-select"
+                        value={order.deliveryPartnerId || ""}
+                        disabled={
+                          Boolean(assigningOrder[order.id]) ||
+                          deliveryPartners.length === 0 ||
+                          ["DELIVERED", "CANCELLED"].includes(order.orderStatus)
+                        }
+                        onChange={(event) =>
+                          handleAssignDeliveryPartner(
+                            order.id,
+                            event.target.value
+                          )
+                        }
+                      >
+                        <option value="">
+                          Select Partner
+                        </option>
+
+                        {deliveryPartners.map((partner) => (
+                          <option
+                            key={partner.id}
+                            value={partner.id}
+                          >
+                            {partner.username}
+                          </option>
+                        ))}
+                      </select>
+
+                      {assigningOrder[order.id] && (
+                        <small>Assigning...</small>
+                      )}
+
+                      {order.deliveryPartnerName && (
+                        <small className="assigned-partner-name">
+                          Assigned: {order.deliveryPartnerName}
+                        </small>
+                      )}
+
+                    </td>
+
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
         )}
+
+      </div>
+
+      {/* Customer Feedback */}
+      <div className="admin-section">
+
+        <h2>Customer Feedback</h2>
+
+        {feedback.length === 0 ? (
+          <p>No feedback available.</p>
+        ) : (
+          <div className="admin-table-scroll">
+
+            <table>
+
+              <thead>
+                <tr>
+                  <th>Rating</th>
+                  <th>Message</th>
+                  <th>Submitted At</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {feedback.map((item) => (
+                  <tr key={item.id}>
+                    <td>{item.rating} / 5</td>
+                    <td>{item.message}</td>
+                    <td>
+                      {item.createdAt
+                        ? new Date(item.createdAt).toLocaleString()
+                        : "N/A"}
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
+        )}
+
+      </div>
+
+      {/* User Management */}
+      <div className="admin-section">
+
+        <h2>User Management</h2>
+
+        {users.length === 0 ? (
+          <p>No users available.</p>
+        ) : (
+          <div className="admin-table-scroll">
+
+            <table>
+
+              <thead>
+                <tr>
+                  <th>User ID</th>
+                  <th>Username</th>
+                  <th>Role</th>
+                </tr>
+              </thead>
+
+              <tbody>
+                {users.map((user) => (
+                  <tr key={user.id}>
+                    <td>{user.id}</td>
+                    <td>{user.username}</td>
+                    <td>
+                      <span className={`user-role ${user.role.toLowerCase()}`}>
+                        {user.role}
+                      </span>
+                    </td>
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
+        )}
+
       </div>
 
       {/* Reservation Management */}
       <div className="admin-section">
+
         <h2>Table Reservation Management</h2>
 
         {reservations.length === 0 ? (
           <p>No reservations available.</p>
         ) : (
-          <table className="reservation-table">
-            <thead>
-              <tr>
-                <th>Customer</th>
-                <th>Mobile Number</th>
-                <th>Date</th>
-                <th>Time</th>
-                <th>Guests</th>
-                <th>Special Request</th>
-                <th>Status</th>
-              </tr>
-            </thead>
+          <div className="admin-table-scroll">
 
-            <tbody>
-              {reservations.map((reservation) => (
-                <tr key={reservation.id}>
-                  <td>{reservation.customerName}</td>
-                  <td>{reservation.mobileNumber}</td>
-                  <td>{formatReservationDate(reservation.reservationDate)}</td>
-                  <td>{formatReservationTime(reservation.reservationTime)}</td>
-                  <td>{reservation.guests}</td>
-                  <td>{reservation.specialRequest || "None"}</td>
+            <table className="reservation-table">
 
-                  <td>
-                    <select
-                      className={`status-select ${(reservation.status || "PENDING").toLowerCase()}`}
-                      value={reservation.status || "PENDING"}
-                      onChange={(event) =>
-                        handleReservationStatusChange(
-                          reservation.id,
-                          event.target.value
-                        )
-                      }
-                    >
-                      <option value="PENDING">Pending</option>
-                      <option value="CONFIRMED">Confirmed</option>
-                      <option value="REJECTED">Rejected</option>
-                      <option value="COMPLETED">Completed</option>
-                    </select>
-                  </td>
+              <thead>
+                <tr>
+                  <th>Customer</th>
+                  <th>Mobile Number</th>
+                  <th>Date</th>
+                  <th>Time</th>
+                  <th>Guests</th>
+                  <th>Special Request</th>
+                  <th>Status</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {reservations.map((reservation) => (
+                  <tr key={reservation.id}>
+
+                    <td>{reservation.customerName}</td>
+                    <td>{reservation.mobileNumber}</td>
+                    <td>
+                      {formatReservationDate(reservation.reservationDate)}
+                    </td>
+                    <td>
+                      {formatReservationTime(reservation.reservationTime)}
+                    </td>
+                    <td>{reservation.guests}</td>
+                    <td>{reservation.specialRequest || "None"}</td>
+
+                    <td>
+                      <select
+                        className={`status-select ${(reservation.status || "PENDING").toLowerCase()}`}
+                        value={reservation.status || "PENDING"}
+                        onChange={(event) =>
+                          handleReservationStatusChange(
+                            reservation.id,
+                            event.target.value
+                          )
+                        }
+                      >
+                        <option value="PENDING">Pending</option>
+                        <option value="CONFIRMED">Confirmed</option>
+                        <option value="REJECTED">Rejected</option>
+                        <option value="COMPLETED">Completed</option>
+                      </select>
+                    </td>
+
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
         )}
+
       </div>
 
       {/* Rejection Details Modal */}
       {showRejectionModal && (
         <div className="rejection-modal-overlay">
+
           <div
             className="rejection-modal"
             role="dialog"
             aria-modal="true"
             aria-labelledby="rejection-modal-title"
           >
-            <h2 id="rejection-modal-title">Reject Reservation</h2>
-            <p>Enter a reason and, if possible, suggest another reservation slot.</p>
+
+            <h2 id="rejection-modal-title">
+              Reject Reservation
+            </h2>
+
+            <p>
+              Enter a reason and, if possible, suggest another reservation slot.
+            </p>
 
             <form onSubmit={handleRejectionSubmit}>
+
               <div className="rejection-form-group">
-                <label htmlFor="rejectionReason">Reason for rejection *</label>
+
+                <label htmlFor="rejectionReason">
+                  Reason for rejection *
+                </label>
+
                 <textarea
                   id="rejectionReason"
                   value={rejectionReason}
-                  onChange={(event) => setRejectionReason(event.target.value)}
+                  onChange={(event) =>
+                    setRejectionReason(event.target.value)
+                  }
                   placeholder="e.g. No tables available at the requested time"
                   rows="3"
                   required
                 />
+
               </div>
 
               <div className="rejection-form-group">
-                <label htmlFor="suggestedDate">Alternative date (optional)</label>
+
+                <label htmlFor="suggestedDate">
+                  Alternative date (optional)
+                </label>
+
                 <input
                   id="suggestedDate"
                   type="date"
                   value={suggestedDate}
-                  onChange={(event) => setSuggestedDate(event.target.value)}
+                  onChange={(event) =>
+                    setSuggestedDate(event.target.value)
+                  }
                 />
+
               </div>
 
               <div className="rejection-form-group">
-                <label htmlFor="suggestedTime">Alternative time (optional)</label>
+
+                <label htmlFor="suggestedTime">
+                  Alternative time (optional)
+                </label>
+
                 <input
                   id="suggestedTime"
                   type="time"
                   value={suggestedTime}
-                  onChange={(event) => setSuggestedTime(event.target.value)}
+                  onChange={(event) =>
+                    setSuggestedTime(event.target.value)
+                  }
                 />
+
               </div>
 
               <div className="rejection-modal-actions">
-                <button type="button" onClick={handleRejectionCancel}>
+
+                <button
+                  type="button"
+                  onClick={handleRejectionCancel}
+                >
                   Cancel
                 </button>
-                <button type="submit" disabled={!rejectionReason.trim()}>
+
+                <button
+                  type="submit"
+                  disabled={!rejectionReason.trim()}
+                >
                   Confirm Rejection
                 </button>
+
               </div>
+
             </form>
+
           </div>
+
         </div>
       )}
 
       {/* Customer Complaints */}
       <div className="admin-section">
+
         <h2>Customer Complaints</h2>
 
         {complaints.length === 0 ? (
           <p>No complaints available.</p>
         ) : (
-          <table>
-            <thead>
-              <tr>
-                <th>Name</th>
-                <th>Email</th>
-                <th>Category</th>
-                <th>Message</th>
-                <th>Status</th>
-                <th>Submitted At</th>
-              </tr>
-            </thead>
+          <div className="admin-table-scroll">
 
-            <tbody>
-              {complaints.map((item) => (
-                <tr key={item.id}>
-                  <td>{item.name}</td>
-                  <td>{item.email}</td>
-                  <td>{item.category}</td>
-                  <td>{item.message}</td>
+            <table>
 
-                  <td>
-                    <select
-                      className={`status-select ${(item.status || "PENDING").toLowerCase()}`}
-                      value={item.status || "PENDING"}
-                      onChange={(event) =>
-                        handleStatusChange(item.id, event.target.value)
-                      }
-                    >
-                      <option value="PENDING">Pending</option>
-                      <option value="IN_PROGRESS">In Progress</option>
-                      <option value="RESOLVED">Resolved</option>
-                    </select>
-                  </td>
-
-                  <td>
-                    {item.createdAt
-                      ? new Date(item.createdAt).toLocaleString()
-                      : "N/A"}
-                  </td>
+              <thead>
+                <tr>
+                  <th>Name</th>
+                  <th>Email</th>
+                  <th>Category</th>
+                  <th>Message</th>
+                  <th>Status</th>
+                  <th>Submitted At</th>
                 </tr>
-              ))}
-            </tbody>
-          </table>
+              </thead>
+
+              <tbody>
+                {complaints.map((item) => (
+                  <tr key={item.id}>
+
+                    <td>{item.name}</td>
+                    <td>{item.email}</td>
+                    <td>{item.category}</td>
+                    <td>{item.message}</td>
+
+                    <td>
+                      <select
+                        className={`status-select ${(item.status || "PENDING").toLowerCase()}`}
+                        value={item.status || "PENDING"}
+                        onChange={(event) =>
+                          handleStatusChange(item.id, event.target.value)
+                        }
+                      >
+                        <option value="PENDING">Pending</option>
+                        <option value="IN_PROGRESS">In Progress</option>
+                        <option value="RESOLVED">Resolved</option>
+                      </select>
+                    </td>
+
+                    <td>
+                      {item.createdAt
+                        ? new Date(item.createdAt).toLocaleString()
+                        : "N/A"}
+                    </td>
+
+                  </tr>
+                ))}
+              </tbody>
+
+            </table>
+
+          </div>
         )}
+
       </div>
 
     </div>

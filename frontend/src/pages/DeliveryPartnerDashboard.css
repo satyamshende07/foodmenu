@@ -1,0 +1,161 @@
+
+.delivery-dashboard {
+  min-height: 100vh;
+  padding: 55px 7%;
+  background: var(--premium-bg, #11100e);
+  color: var(--premium-text, #f5f0e8);
+}
+
+/* Dashboard heading */
+
+.delivery-dashboard h1 {
+  font-size: clamp(28px, 4vw, 42px);
+  font-weight: 700;
+  margin-bottom: 8px;
+  color: var(--premium-text, #f5f0e8);
+  letter-spacing: -1px;
+}
+
+.delivery-dashboard > p {
+  font-size: 17px;
+  color: var(--premium-muted, #b8afa3);
+  margin-bottom: 38px;
+}
+
+/* Main section */
+
+.delivery-dashboard .admin-section {
+  background: var(--premium-card, #1b1916);
+  border: 1px solid rgba(201, 169, 110, 0.35);
+  border-radius: 18px;
+  padding: 28px;
+  margin-top: 30px;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+}
+
+.delivery-dashboard .admin-section h2 {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 25px;
+  margin-bottom: 22px;
+}
+
+/* Order card */
+
+.delivery-dashboard .admin-card {
+  background: #211d19;
+  border: 1px solid rgba(201, 169, 110, 0.45);
+  border-radius: 15px;
+  padding: 25px;
+  margin-top: 18px;
+  transition: transform 0.25s ease, box-shadow 0.25s ease;
+}
+
+.delivery-dashboard .admin-card:hover {
+  transform: translateY(-4px);
+  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.3);
+}
+
+.delivery-dashboard .admin-card h3 {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 21px;
+  margin-bottom: 16px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-dashboard .admin-card p {
+  color: var(--premium-text, #f5f0e8);
+  font-size: 16px;
+  line-height: 1.7;
+  margin: 5px 0;
+}
+
+.delivery-dashboard .admin-card strong {
+  color: var(--premium-gold, #c9a96e);
+  font-weight: 600;
+}
+
+/* Buttons */
+
+.delivery-dashboard button {
+  background: var(--premium-burgundy, #842d3a);
+  color: #fff;
+  border: 1px solid var(--premium-burgundy, #842d3a);
+  border-radius: 8px;
+  padding: 11px 20px;
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.25s ease;
+}
+
+.delivery-dashboard button:hover:not(:disabled) {
+  background: var(--premium-burgundy-hover, #a13b4a);
+  border-color: var(--premium-burgundy-hover, #a13b4a);
+  transform: translateY(-2px);
+}
+
+.delivery-dashboard button:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+/* Refresh button */
+
+.delivery-dashboard .admin-section > button {
+  background: transparent;
+  color: var(--premium-gold, #c9a96e);
+  border: 1px solid var(--premium-gold, #c9a96e);
+}
+
+.delivery-dashboard .admin-section > button:hover:not(:disabled) {
+  background: var(--premium-gold, #c9a96e);
+  color: #171411;
+}
+
+/* Empty and loading messages */
+
+.delivery-dashboard .admin-section > p {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 16px;
+  margin-top: 18px;
+}
+
+/* Success message */
+
+.delivery-dashboard .admin-card p:last-child {
+  color: var(--premium-gold, #c9a96e);
+}
+
+/* Responsive design */
+
+@media (max-width: 768px) {
+  .delivery-dashboard {
+    padding: 35px 5%;
+  }
+
+  .delivery-dashboard .admin-section {
+    padding: 18px;
+  }
+
+  .delivery-dashboard .admin-card {
+    padding: 18px;
+  }
+
+  .delivery-dashboard .admin-section h2 {
+    font-size: 21px;
+  }
+
+  .delivery-dashboard .admin-card h3 {
+    font-size: 18px;
+  }
+
+  .delivery-dashboard .admin-card p {
+    font-size: 14px;
+    overflow-wrap: anywhere;
+  }
+
+  .delivery-dashboard button {
+    width: 100%;
+    margin-top: 8px;
+  }
+}

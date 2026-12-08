@@ -119,13 +119,26 @@ public class SecurityConfig {
 
                         // Users
                         .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+                        .requestMatchers("/admin/delivery-partners/**").hasRole("ADMIN")
 
                         // Orders
                         .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/orders/*/assign-delivery-partner"
+                        ).hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/orders/*/delivery-status"
+                        ).hasRole("DELIVERY_PARTNER")
                         .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
                         .hasAnyRole("USER", "ADMIN")
                         .requestMatchers(HttpMethod.GET, "/orders/my-orders")
                         .hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/orders/delivery-partner/my-orders"
+                        ).hasRole("DELIVERY_PARTNER")
                         .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
 
                         // CraveTogether - Dining Groups

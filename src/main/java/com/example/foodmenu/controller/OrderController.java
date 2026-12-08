@@ -49,6 +49,30 @@ public class OrderController {
         );
     }
 
+    // Get orders assigned to logged-in delivery partner
+    @GetMapping("/delivery-partner/my-orders")
+    public List<Order> getMyAssignedOrders(
+            Authentication authentication) {
+
+        return orderService.getMyAssignedOrders(
+                authentication.getName()
+        );
+    }
+
+    // Update delivery status (Delivery Partner)
+    @PutMapping("/{id}/delivery-status")
+    public Order updateDeliveryStatus(
+            @PathVariable String id,
+            @RequestParam String status,
+            Authentication authentication) {
+
+        return orderService.updateDeliveryStatus(
+                id,
+                authentication.getName(),
+                status
+        );
+    }
+
     // Track a specific order
     @GetMapping("/{id}/track")
     public OrderTrackingDTO trackOrder(
@@ -83,5 +107,17 @@ public class OrderController {
             @RequestParam String status) {
 
         return orderService.updateOrderStatus(id, status);
+    }
+
+    // Assign delivery partner to an order (Admin)
+    @PutMapping("/{id}/assign-delivery-partner")
+    public Order assignDeliveryPartner(
+            @PathVariable String id,
+            @RequestParam String deliveryPartnerId) {
+
+        return orderService.assignDeliveryPartner(
+                id,
+                deliveryPartnerId
+        );
     }
 }

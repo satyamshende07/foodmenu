@@ -28,6 +28,10 @@ public class Order {
 
     private String address;
 
+    private String deliveryPartnerId;
+
+    private String deliveryPartnerName;
+
     private String paymentMethod;
 
     private List<OrderItem> items;

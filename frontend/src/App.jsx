@@ -18,6 +18,7 @@ import MyReservations from "./pages/MyReservations";
 import Wishlist from "./pages/Wishlist";
 import MyAddresses from "./pages/MyAddresses";
 import CraveTogether from "./pages/CraveTogether";
+import DeliveryPartnerDashboard from "./pages/DeliveryPartnerDashboard";
 
 function App() {
 
@@ -185,6 +186,15 @@ function App() {
 
                   )}
 
+                  {userRole === "DELIVERY_PARTNER" && (
+  <Link
+    to="/delivery-partner"
+    onClick={() => setShowProfileMenu(false)}
+  >
+    Delivery Dashboard
+  </Link>
+)}
+
                   <button onClick={handleLogout}>
                     Logout
                   </button>
@@ -312,11 +322,20 @@ function App() {
           path="/login"
           element={
             <Login
-              onLoginSuccess={() => {
-                setIsLoggedIn(true);
-                setUserRole(localStorage.getItem("role"));
-                navigate("/");
-              }}
+             onLoginSuccess={() => {
+  setIsLoggedIn(true);
+
+  const role = localStorage.getItem("role");
+  setUserRole(role);
+
+  if (role === "ADMIN") {
+    navigate("/admin");
+  } else if (role === "DELIVERY_PARTNER") {
+    navigate("/delivery-partner");
+  } else {
+    navigate("/");
+  }
+}}
             />
           }
         />
@@ -327,6 +346,24 @@ function App() {
           path="/admin"
           element={<AdminDashboard />}
         />
+
+        {/* Delivery Partner Dashboard */}
+<Route
+  path="/delivery-partner"
+  element={
+    isLoggedIn && userRole === "DELIVERY_PARTNER" ? (
+      <DeliveryPartnerDashboard />
+    ) : (
+      <div className="login-required">
+        <h2>Access Denied</h2>
+        <p>Please log in with a delivery partner account.</p>
+        <button onClick={() => navigate("/login")}>
+          Go to Login
+        </button>
+      </div>
+    )
+  }
+/>
 
 
         {/* Profile */}
