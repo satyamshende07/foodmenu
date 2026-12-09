@@ -1,3 +1,4 @@
+
 package com.example.foodmenu.dto;
 
 import lombok.AllArgsConstructor;
@@ -6,7 +7,6 @@ import lombok.NoArgsConstructor;
 import lombok.Setter;
 
 import java.time.LocalDateTime;
-
 
 @Getter
 @Setter
@@ -21,4 +21,24 @@ public class OrderTrackingDTO {
     private LocalDateTime orderDate;
 
     private double totalAmount;
+
+    // Delivery partner information
+    private String deliveryPartnerId;
+
+    private String deliveryPartnerName;
+
+    private boolean deliveryPartnerAssigned;
+
+    // Preserve the existing four-argument constructor
+    public OrderTrackingDTO(
+            String orderId,
+            String orderStatus,
+            LocalDateTime orderDate,
+            double totalAmount) {
+
+        this.orderId = orderId;
+        this.orderStatus = orderStatus;
+        this.orderDate = orderDate;
+        this.totalAmount = totalAmount;
+    }
 }

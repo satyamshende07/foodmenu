@@ -1,12 +1,16 @@
 
 import { useEffect, useState } from "react";
+import { Client } from "@stomp/stompjs";
+
 import {
   getUserProfile,
   updateUsername,
 } from "../services/authService";
+
 import api from "../services/api";
 import { trackOrder } from "../services/orderTrackingService";
 import { generateInvoice } from "../services/invoiceService";
+
 const orderStages = [
   "PENDING",
   "CONFIRMED",
@@ -16,6 +20,7 @@ const orderStages = [
 ];
 
 function MyProfile() {
+
   const [profile, setProfile] = useState(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -24,9 +29,10 @@ function MyProfile() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+
   // Order Tracking
-const [trackingLoading, setTrackingLoading] = useState(false);
-const [trackingError, setTrackingError] = useState("");
+  const [trackingLoading, setTrackingLoading] = useState(false);
+  const [trackingError, setTrackingError] = useState("");
 
   // Edit Profile states
   const [isEditing, setIsEditing] = useState(false);
@@ -39,27 +45,33 @@ const [trackingError, setTrackingError] = useState("");
     return orderStages.indexOf(status);
   };
 
- 
   // Fetch profile and orders
   useEffect(() => {
+
     const fetchProfile = async () => {
+
       try {
         const data = await getUserProfile();
         setProfile(data);
+
       } catch (error) {
         console.error("Failed to fetch profile:", error);
         setError("Unable to load profile. Please try again.");
+
       } finally {
         setLoading(false);
       }
     };
 
     const fetchOrders = async () => {
+
       try {
         const response = await api.get("/orders/my-orders");
         setOrders(response.data);
+
       } catch (error) {
         console.error("Failed to fetch orders:", error);
+
       } finally {
         setOrdersLoading(false);
       }
@@ -67,128 +79,256 @@ const [trackingError, setTrackingError] = useState("");
 
     fetchProfile();
     fetchOrders();
+
   }, []);
 
-  // Automatically refresh active order statuses every 15 seconds
-  useEffect(() => {
-    const activeOrders = orders.filter((order) =>
+  // Get IDs of active orders for WebSocket subscriptions
+  const activeOrderIds = orders
+    .filter((order) =>
       [
         "PENDING",
         "CONFIRMED",
         "PREPARING",
         "OUT_FOR_DELIVERY",
       ].includes(order.orderStatus)
-    );
+    )
+    .map((order) => order.id)
+    .filter(Boolean)
+    .join(",");
 
-    if (activeOrders.length === 0) {
+  // Real-time order tracking using WebSocket
+  useEffect(() => {
+
+    if (!activeOrderIds) {
       return;
     }
 
-    const intervalId = setInterval(async () => {
-      try {
-        const trackingUpdates = await Promise.all(
-          activeOrders.map((order) => trackOrder(order.id))
+    const token = localStorage.getItem("token");
+
+    if (!token) {
+      return;
+    }
+
+    const subscriptions = [];
+
+    const client = new Client({
+
+      brokerURL: "ws://localhost:8080/ws",
+
+      connectHeaders: {
+        Authorization: `Bearer ${token}`,
+      },
+
+      reconnectDelay: 5000,
+
+      onConnect: () => {
+
+        console.log(
+          "Connected to order tracking WebSocket"
         );
 
-        setOrders((previousOrders) =>
-          previousOrders.map((order) => {
-            const updatedOrder = trackingUpdates.find(
-              (update) => update.orderId === order.id
-            );
+        // Remove previous subscriptions after reconnect
+        subscriptions.forEach((subscription) => {
+          subscription.unsubscribe();
+        });
 
-            return updatedOrder
-              ? { ...order, ...updatedOrder }
-              : order;
-          })
-        );
+        subscriptions.length = 0;
 
-        setSelectedOrder((previousOrder) => {
-          if (!previousOrder) return previousOrder;
+        // Subscribe to each active order
+        activeOrderIds.split(",").forEach((orderId) => {
 
-          const updatedOrder = trackingUpdates.find(
-            (update) => update.orderId === previousOrder.id
+          const subscription = client.subscribe(
+            `/topic/orders/${orderId}`,
+            (message) => {
+
+              try {
+
+                const trackingUpdate = JSON.parse(message.body);
+
+                if (!trackingUpdate.orderId) {
+                  return;
+                }
+
+                console.log(
+                  "Live order update:",
+                  trackingUpdate
+                );
+
+                // Update order history immediately
+                setOrders((previousOrders) =>
+                  previousOrders.map((order) =>
+                    order.id === trackingUpdate.orderId
+                      ? {
+                          ...order,
+                          ...trackingUpdate,
+                        }
+                      : order
+                  )
+                );
+
+                // Update order popup if it is open
+                setSelectedOrder((previousOrder) => {
+
+                  if (
+                    previousOrder?.id === trackingUpdate.orderId
+                  ) {
+                    return {
+                      ...previousOrder,
+                      ...trackingUpdate,
+                    };
+                  }
+
+                  return previousOrder;
+                });
+
+              } catch (error) {
+
+                console.error(
+                  "Unable to process order update:",
+                  error
+                );
+              }
+            }
           );
 
-          return updatedOrder
-            ? { ...previousOrder, ...updatedOrder }
-            : previousOrder;
+          subscriptions.push(subscription);
+
         });
-      } catch (error) {
-        console.error("Automatic order tracking failed:", error);
-      }
-    }, 15000);
+      },
 
-    return () => clearInterval(intervalId);
-  }, [orders]);
+      onStompError: (frame) => {
 
+        console.error(
+          "WebSocket STOMP error:",
+          frame.headers.message
+        );
+      },
+
+      onWebSocketError: (error) => {
+
+        console.error(
+          "WebSocket connection error:",
+          error
+        );
+      },
+
+    });
+
+    client.activate();
+
+    // Cleanup WebSocket connection
+    return () => {
+
+      subscriptions.forEach((subscription) => {
+        subscription.unsubscribe();
+      });
+
+      client.deactivate();
+    };
+
+  }, [activeOrderIds]);
 
   // Close popup with Escape key
   useEffect(() => {
-    if (selectedOrder === null) return;
+
+    if (selectedOrder === null) {
+      return;
+    }
 
     const handleEscape = (event) => {
+
       if (event.key === "Escape") {
+
         event.preventDefault();
         event.stopPropagation();
+
         setSelectedOrder(null);
       }
     };
 
-    document.addEventListener("keydown", handleEscape, true);
+    document.addEventListener(
+      "keydown",
+      handleEscape,
+      true
+    );
 
     return () => {
-      document.removeEventListener("keydown", handleEscape, true);
+
+      document.removeEventListener(
+        "keydown",
+        handleEscape,
+        true
+      );
     };
+
   }, [selectedOrder]);
 
-  // Refresh tracking details for an order
-const handleTrackOrder = async (orderId) => {
-  try {
-    setTrackingLoading(true);
-    setTrackingError("");
+  // Refresh tracking details manually
+  const handleTrackOrder = async (orderId) => {
 
-    const trackingData = await trackOrder(orderId);
+    try {
 
-    setOrders((previousOrders) =>
-      previousOrders.map((order) =>
-        order.id === orderId
-          ? { ...order, ...trackingData }
-          : order
-      )
-    );
+      setTrackingLoading(true);
+      setTrackingError("");
 
-    setSelectedOrder((previousOrder) =>
-      previousOrder?.id === orderId
-        ? { ...previousOrder, ...trackingData }
-        : previousOrder
-    );
+      const trackingData = await trackOrder(orderId);
 
-  } catch (error) {
-    console.error("Order tracking error:", error);
-    setTrackingError(
-      error.response?.data?.message ||
-      "Unable to refresh order tracking."
-    );
-  } finally {
-    setTrackingLoading(false);
-  }
-};
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId
+            ? {
+                ...order,
+                ...trackingData,
+              }
+            : order
+        )
+      );
+
+      setSelectedOrder((previousOrder) =>
+        previousOrder?.id === orderId
+          ? {
+              ...previousOrder,
+              ...trackingData,
+            }
+          : previousOrder
+      );
+
+    } catch (error) {
+
+      console.error("Order tracking error:", error);
+
+      setTrackingError(
+        error.response?.data?.message ||
+        "Unable to refresh order tracking."
+      );
+
+    } finally {
+      setTrackingLoading(false);
+    }
+  };
 
   // Cancel order
   const handleCancelOrder = async (orderId) => {
+
     const confirmed = window.confirm(
       "Are you sure you want to cancel this order?"
     );
 
-    if (!confirmed) return;
+    if (!confirmed) {
+      return;
+    }
 
     try {
+
       await api.put(`/orders/${orderId}/cancel`);
 
       setOrders((previousOrders) =>
         previousOrders.map((order) =>
           order.id === orderId
-            ? { ...order, orderStatus: "CANCELLED" }
+            ? {
+                ...order,
+                orderStatus: "CANCELLED",
+              }
             : order
         )
       );
@@ -196,12 +336,17 @@ const handleTrackOrder = async (orderId) => {
       // Update selected order if its popup is open
       setSelectedOrder((previousOrder) =>
         previousOrder?.id === orderId
-          ? { ...previousOrder, orderStatus: "CANCELLED" }
+          ? {
+              ...previousOrder,
+              orderStatus: "CANCELLED",
+            }
           : previousOrder
       );
 
       alert("Order cancelled successfully!");
+
     } catch (error) {
+
       console.error("Order cancellation failed:", error);
 
       alert(
@@ -213,6 +358,7 @@ const handleTrackOrder = async (orderId) => {
 
   // Update username
   const handleUpdateUsername = async (event) => {
+
     event.preventDefault();
 
     setProfileMessage("");
@@ -231,6 +377,7 @@ const handleTrackOrder = async (orderId) => {
     }
 
     try {
+
       setSavingProfile(true);
 
       const response = await updateUsername(trimmedUsername);
@@ -243,15 +390,20 @@ const handleTrackOrder = async (orderId) => {
 
       setNewUsername("");
       setIsEditing(false);
-      setProfileMessage("Username updated successfully!");
+
+      setProfileMessage(
+        "Username updated successfully!"
+      );
 
     } catch (error) {
+
       console.error("Username update failed:", error);
 
       setProfileError(
         error.response?.data?.message ||
         "Unable to update username. Please try again."
       );
+
     } finally {
       setSavingProfile(false);
     }
@@ -259,21 +411,34 @@ const handleTrackOrder = async (orderId) => {
 
   // Loading state
   if (loading) {
+
     return (
       <div className="profile-status">
+
         <div className="profile-loader"></div>
+
         <p>Loading your profile...</p>
+
       </div>
     );
   }
 
   // Error state
   if (error) {
-    return <div className="profile-error">{error}</div>;
+    return (
+      <div className="profile-error">
+        {error}
+      </div>
+    );
   }
 
   if (!profile) {
-    return <div className="profile-error">Profile not found.</div>;
+
+    return (
+      <div className="profile-error">
+        Profile not found.
+      </div>
+    );
   }
 
   const initials = profile.username
@@ -298,12 +463,21 @@ const handleTrackOrder = async (orderId) => {
   ).length;
 
   return (
+
     <div className="profile-page">
 
       <div className="profile-header">
-        <span className="profile-eyebrow">YOUR ACCOUNT</span>
+
+        <span className="profile-eyebrow">
+          YOUR ACCOUNT
+        </span>
+
         <h1>My Profile</h1>
-        <p>Manage your Crave & Co. account details.</p>
+
+        <p>
+          Manage your Crave & Co. account details.
+        </p>
+
       </div>
 
       <div className="profile-card">
@@ -312,21 +486,33 @@ const handleTrackOrder = async (orderId) => {
         <div className="profile-order-stats">
 
           <div className="profile-stat-card">
+
             <span>📦</span>
+
             <h3>{totalOrders}</h3>
+
             <p>Total Orders</p>
+
           </div>
 
           <div className="profile-stat-card">
+
             <span>✅</span>
+
             <h3>{deliveredOrders}</h3>
+
             <p>Delivered</p>
+
           </div>
 
           <div className="profile-stat-card">
+
             <span>🚚</span>
+
             <h3>{pendingOrders}</h3>
+
             <p>In Progress</p>
+
           </div>
 
         </div>
@@ -342,16 +528,17 @@ const handleTrackOrder = async (orderId) => {
 
             <h2>{profile.username}</h2>
 
-           
-
             <button
               type="button"
               className="edit-profile-btn"
               onClick={() => {
+
                 setNewUsername(profile.username);
                 setIsEditing(true);
+
                 setProfileMessage("");
                 setProfileError("");
+
               }}
             >
               ✏️ Edit Profile
@@ -365,13 +552,16 @@ const handleTrackOrder = async (orderId) => {
 
         {/* Success Message */}
         {profileMessage && (
+
           <div className="profile-success-message">
             {profileMessage}
           </div>
+
         )}
 
         {/* Edit Profile Form */}
         {isEditing && (
+
           <form
             className="edit-profile-form"
             onSubmit={handleUpdateUsername}
@@ -395,9 +585,11 @@ const handleTrackOrder = async (orderId) => {
             />
 
             {profileError && (
+
               <p className="profile-edit-error">
                 {profileError}
               </p>
+
             )}
 
             <div className="edit-profile-actions">
@@ -406,17 +598,21 @@ const handleTrackOrder = async (orderId) => {
                 type="submit"
                 disabled={savingProfile}
               >
+
                 {savingProfile
                   ? "Saving..."
                   : "Save Changes"}
+
               </button>
 
               <button
                 type="button"
                 onClick={() => {
+
                   setIsEditing(false);
                   setNewUsername("");
                   setProfileError("");
+
                 }}
               >
                 Cancel
@@ -425,65 +621,99 @@ const handleTrackOrder = async (orderId) => {
             </div>
 
           </form>
+
         )}
 
         {/* Account Information */}
         <div className="profile-details-heading">
+
           <h3>Account Information</h3>
+
           <span>Personal details</span>
+
         </div>
 
         <div className="profile-detail">
-          <div className="detail-icon">👤</div>
+
+          <div className="detail-icon">
+            👤
+          </div>
 
           <div>
+
             <span>Username</span>
+
             <strong>{profile.username}</strong>
+
           </div>
+
         </div>
 
         <div className="profile-detail">
-          <div className="detail-icon">🛡️</div>
+
+          <div className="detail-icon">
+            🛡️
+          </div>
 
           <div>
+
             <span>Account Role</span>
+
             <strong>{profile.role}</strong>
+
           </div>
+
         </div>
 
         <div className="profile-detail">
-          <div className="detail-icon">🆔</div>
+
+          <div className="detail-icon">
+            🆔
+          </div>
 
           <div>
+
             <span>User ID</span>
 
             <strong className="profile-user-id">
               {profile.id}
             </strong>
+
           </div>
+
         </div>
 
         {/* My Order History */}
         <div className="profile-order-history">
 
           <div className="order-history-heading">
+
             <h3>My Order History</h3>
 
             <span>
               {ordersLoading
                 ? "Loading..."
                 : `${totalOrders} ${
-                    totalOrders === 1 ? "Order" : "Orders"
+                    totalOrders === 1
+                      ? "Order"
+                      : "Orders"
                   }`}
             </span>
+
           </div>
 
           {ordersLoading ? (
+
             <p>Loading your orders...</p>
+
           ) : orders.length === 0 ? (
+
             <p>You haven't placed any orders yet.</p>
+
           ) : (
+
             orders.map((order) => (
+
               <div
                 className="profile-order-card"
                 key={order.id}
@@ -492,23 +722,61 @@ const handleTrackOrder = async (orderId) => {
                 <div className="profile-order-top">
 
                   <div>
+
                     <span>Order ID</span>
+
                     <strong>{order.id}</strong>
+
                   </div>
 
                   <span
                     className={`profile-order-status ${
-                      (order.orderStatus || "PENDING").toLowerCase()
+                      (
+                        order.orderStatus || "PENDING"
+                      ).toLowerCase()
                     }`}
                   >
-                    {order.orderStatus?.replaceAll("_", " ")}
+                    {order.orderStatus?.replaceAll(
+                      "_",
+                      " "
+                    )}
                   </span>
 
                 </div>
 
+{/* Delivery Partner Assignment Notification */}
+{order.deliveryPartnerId && order.deliveryPartnerName && (
+  <div
+    className="delivery-assignment-notice"
+    aria-live="polite"
+    style={{
+      margin: "14px 0",
+      padding: "15px",
+      border: "1px solid #b89448",
+      borderRadius: "10px",
+      background: "rgba(184, 148, 72, 0.10)",
+    }}
+  >
+    <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
+      🚴 Delivery Partner Assigned!
+    </div>
+
+    <div>
+      Your order has been assigned to{" "}
+      <strong>{order.deliveryPartnerName}</strong>.
+    </div>
+
+    <small style={{ opacity: 0.75 }}>
+      Your delivery partner will deliver your order.
+    </small>
+  </div>
+)}
+
+
                 <div className="profile-order-items">
 
                   {order.items?.map((item, index) => (
+
                     <div key={index}>
 
                       <span>
@@ -520,6 +788,7 @@ const handleTrackOrder = async (orderId) => {
                       </span>
 
                     </div>
+
                   ))}
 
                 </div>
@@ -528,18 +797,24 @@ const handleTrackOrder = async (orderId) => {
                 <div className="order-tracking">
 
                   {order.orderStatus === "CANCELLED" ? (
+
                     <div className="tracking-cancelled">
                       ❌ Order Cancelled
                     </div>
+
                   ) : (
+
                     <div className="tracking-timeline">
 
                       {orderStages.map((stage, index) => {
-                        const currentIndex = getOrderStageIndex(
-                          order.orderStatus
-                        );
+
+                        const currentIndex =
+                          getOrderStageIndex(
+                            order.orderStatus
+                          );
 
                         return (
+
                           <div
                             key={stage}
                             className={`tracking-step ${
@@ -552,20 +827,27 @@ const handleTrackOrder = async (orderId) => {
                           >
 
                             <div className="tracking-circle">
+
                               {index < currentIndex
                                 ? "✓"
                                 : index + 1}
+
                             </div>
 
                             <span>
-                              {stage.replaceAll("_", " ")}
+                              {stage.replaceAll(
+                                "_",
+                                " "
+                              )}
                             </span>
 
                           </div>
+
                         );
                       })}
 
                     </div>
+
                   )}
 
                 </div>
@@ -573,75 +855,106 @@ const handleTrackOrder = async (orderId) => {
                 <div className="profile-order-bottom">
 
                   <div className="order-actions">
-  <button
-    type="button"
-    className="view-order-btn"
-    onClick={() => setSelectedOrder(order)}
-  >
-    View Details
-  </button>
 
-  <button
-  type="button"
-  className="download-invoice-btn"
-  onClick={() => generateInvoice(order)}
->
-  Download Invoice
-</button>
+                    <button
+                      type="button"
+                      className="view-order-btn"
+                      onClick={() =>
+                        setSelectedOrder(order)
+                      }
+                    >
+                      View Details
+                    </button>
 
-  <button
-    type="button"
-    className="track-order-btn"
-    onClick={() => handleTrackOrder(order.id)}
-    disabled={trackingLoading}
-  >
-    {trackingLoading ? "Refreshing..." : "Track Order"}
-  </button>
+                    <button
+                      type="button"
+                      className="download-invoice-btn"
+                      onClick={() =>
+                        generateInvoice(order)
+                      }
+                    >
+                      Download Invoice
+                    </button>
 
-  {["PENDING", "CONFIRMED"].includes(order.orderStatus) && (
-    <button
-      type="button"
-      className="cancel-order-btn"
-      onClick={() => handleCancelOrder(order.id)}
-    >
-      Cancel Order
-    </button>
-  )}
-</div>
+                    <button
+                      type="button"
+                      className="track-order-btn"
+                      onClick={() =>
+                        handleTrackOrder(order.id)
+                      }
+                      disabled={trackingLoading}
+                    >
+                      {trackingLoading
+                        ? "Refreshing..."
+                        : "Track Order"}
+                    </button>
 
-{trackingError && (
-  <p className="tracking-error">{trackingError}</p>
-)}
+                    {[
+                      "PENDING",
+                      "CONFIRMED",
+                    ].includes(order.orderStatus) && (
+
+                      <button
+                        type="button"
+                        className="cancel-order-btn"
+                        onClick={() =>
+                          handleCancelOrder(order.id)
+                        }
+                      >
+                        Cancel Order
+                      </button>
+
+                    )}
+
+                  </div>
+
+                  {trackingError && (
+
+                    <p className="tracking-error">
+                      {trackingError}
+                    </p>
+
+                  )}
 
                   <div className="order-footer-info">
 
                     <span>
                       {order.orderDate
-                        ? new Date(order.orderDate).toLocaleString()
+                        ? new Date(
+                            order.orderDate
+                          ).toLocaleString()
                         : "Date unavailable"}
                     </span>
 
-                    <strong>₹{order.totalAmount}</strong>
+                    <strong>
+                      ₹{order.totalAmount}
+                    </strong>
 
                   </div>
 
                 </div>
 
               </div>
+
             ))
+
           )}
 
         </div>
 
         <div className="profile-footer">
+
           <span className="profile-status-dot"></span>
+
           Account information loaded successfully
+
         </div>
 
       </div>
 
       {/* Order Details Popup */}
       {selectedOrder && (
+
         <div
           className="order-modal-overlay"
           onClick={() => setSelectedOrder(null)}
@@ -652,23 +965,30 @@ const handleTrackOrder = async (orderId) => {
             role="dialog"
             aria-modal="true"
             aria-labelledby="order-modal-title"
-            onClick={(event) => event.stopPropagation()}
+            onClick={(event) =>
+              event.stopPropagation()
+            }
           >
 
             {/* Modal Header */}
             <div className="order-modal-header">
 
               <div>
+
                 <span>CRAVE & CO.</span>
+
                 <h2 id="order-modal-title">
                   Order Details
                 </h2>
+
               </div>
 
               <button
                 type="button"
                 aria-label="Close order details"
-                onClick={() => setSelectedOrder(null)}
+                onClick={() =>
+                  setSelectedOrder(null)
+                }
               >
                 ×
               </button>
@@ -679,11 +999,17 @@ const handleTrackOrder = async (orderId) => {
             <div className="order-modal-info">
 
               <div>
+
                 <span>Order ID</span>
-                <strong>{selectedOrder.id}</strong>
+
+                <strong>
+                  {selectedOrder.id}
+                </strong>
+
               </div>
 
               <div>
+
                 <span>Order Date</span>
 
                 <strong>
@@ -693,35 +1019,71 @@ const handleTrackOrder = async (orderId) => {
                       ).toLocaleString()
                     : "Date unavailable"}
                 </strong>
+
               </div>
 
               <div>
+
                 <span>Customer</span>
-                <strong>{selectedOrder.customerName}</strong>
+
+                <strong>
+                  {selectedOrder.customerName}
+                </strong>
+
               </div>
 
               <div>
+
                 <span>Mobile</span>
-                <strong>{selectedOrder.mobileNumber}</strong>
+
+                <strong>
+                  {selectedOrder.mobileNumber}
+                </strong>
+
               </div>
 
               <div>
+
                 <span>Delivery Address</span>
-                <strong>{selectedOrder.address}</strong>
+
+                <strong>
+                  {selectedOrder.address}
+                </strong>
+
               </div>
 
               <div>
+
                 <span>Payment Method</span>
-                <strong>{selectedOrder.paymentMethod}</strong>
+
+                <strong>
+                  {selectedOrder.paymentMethod}
+                </strong>
+
               </div>
 
               <div>
+
                 <span>Order Status</span>
 
                 <strong>
-                  {selectedOrder.orderStatus?.replaceAll("_", " ")}
+                  {selectedOrder.orderStatus?.replaceAll(
+                    "_",
+                    " "
+                  )}
                 </strong>
+
               </div>
+
+              {selectedOrder.deliveryPartnerId && (
+  <div>
+    <span>Delivery Partner</span>
+
+    <strong>
+      🚴 {selectedOrder.deliveryPartnerName || "Assigned"}
+    </strong>
+  </div>
+)}
 
             </div>
 
@@ -730,39 +1092,54 @@ const handleTrackOrder = async (orderId) => {
 
               <h3>Items Ordered</h3>
 
-              {selectedOrder.items?.map((item, index) => (
-                <div
-                  className="order-modal-item"
-                  key={index}
-                >
+              {selectedOrder.items?.map(
+                (item, index) => (
 
-                  <div>
-                    <strong>{item.foodName}</strong>
+                  <div
+                    className="order-modal-item"
+                    key={index}
+                  >
 
-                    <span>
-                      ₹{item.price} × {item.quantity}
-                    </span>
+                    <div>
+
+                      <strong>
+                        {item.foodName}
+                      </strong>
+
+                      <span>
+                        ₹{item.price} × {item.quantity}
+                      </span>
+
+                    </div>
+
+                    <strong>
+                      ₹{item.price * item.quantity}
+                    </strong>
+
                   </div>
 
-                  <strong>
-                    ₹{item.price * item.quantity}
-                  </strong>
-
-                </div>
-              ))}
+                )
+              )}
 
             </div>
 
             {/* Total Amount */}
             <div className="order-modal-total">
+
               <span>Total Amount</span>
-              <strong>₹{selectedOrder.totalAmount}</strong>
+
+              <strong>
+                ₹{selectedOrder.totalAmount}
+              </strong>
+
             </div>
 
             <button
               type="button"
               className="order-modal-close"
-              onClick={() => setSelectedOrder(null)}
+              onClick={() =>
+                setSelectedOrder(null)
+              }
             >
               Close
             </button>
@@ -770,6 +1147,7 @@ const handleTrackOrder = async (orderId) => {
           </div>
 
         </div>
+
       )}
 
     </div>

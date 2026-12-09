@@ -2,8 +2,10 @@
 package com.example.foodmenu.security;
 
 import com.example.foodmenu.entity.DiningGroup;
+import com.example.foodmenu.entity.Order;
 import com.example.foodmenu.entity.User;
 import com.example.foodmenu.repository.DiningGroupRepository;
+import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.UserRepository;
 
 import io.jsonwebtoken.JwtException;
@@ -27,15 +29,18 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
     private final JwtService jwtService;
     private final UserRepository userRepository;
     private final DiningGroupRepository diningGroupRepository;
+    private final OrderRepository orderRepository;
 
     public WebSocketAuthInterceptor(
             JwtService jwtService,
             UserRepository userRepository,
-            DiningGroupRepository diningGroupRepository) {
+            DiningGroupRepository diningGroupRepository,
+            OrderRepository orderRepository) {
 
         this.jwtService = jwtService;
         this.userRepository = userRepository;
         this.diningGroupRepository = diningGroupRepository;
+        this.orderRepository = orderRepository;
     }
 
     @Override
@@ -51,7 +56,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             return message;
         }
 
-        // Authenticate the user when the WebSocket connects
+        // Authenticate user when connecting
         if (StompCommand.CONNECT.equals(accessor.getCommand())) {
 
             String authHeader =
@@ -91,13 +96,19 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             }
         }
 
-        // Verify group membership before allowing cart or voting subscriptions
+        // Authorize subscriptions
         if (StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
 
             String destination = accessor.getDestination();
 
-            if (destination != null &&
-                    destination.startsWith("/topic/groups/")) {
+            if (destination == null) {
+                throw new MessageDeliveryException(
+                        "Subscription destination is required"
+                );
+            }
+
+            // Existing dining group authorization
+            if (destination.startsWith("/topic/groups/")) {
 
                 String[] parts = destination.split("/");
 
@@ -110,14 +121,13 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                     );
                 }
 
-                String groupCode = parts[3].toUpperCase(Locale.ROOT);
-
                 if (accessor.getUser() == null) {
                     throw new MessageDeliveryException(
                             "Authentication required"
                     );
                 }
 
+                String groupCode = parts[3].toUpperCase(Locale.ROOT);
                 String username = accessor.getUser().getName();
 
                 User user = userRepository.findByUsername(username)
@@ -133,20 +143,74 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                         .anyMatch(member ->
                                 member.getUserId().equals(user.getId()));
 
-                if (!isMember || !"OPEN".equalsIgnoreCase(group.getStatus())) {
+                if (!isMember ||
+                        !"OPEN".equalsIgnoreCase(group.getStatus())) {
+
                     throw new MessageDeliveryException(
                             "You are not allowed to access this group's cart or votes"
                     );
                 }
             }
+
+            // New order tracking authorization
+            if (destination.startsWith("/topic/orders")) {
+
+                String[] parts = destination.split("/", -1);
+
+                if (parts.length != 4 ||
+                        !"topic".equals(parts[1]) ||
+                        !"orders".equals(parts[2]) ||
+                        parts[3].isBlank()) {
+
+                    throw new MessageDeliveryException(
+                            "Invalid order subscription destination"
+                    );
+                }
+
+                if (accessor.getUser() == null) {
+                    throw new MessageDeliveryException(
+                            "Authentication required"
+                    );
+                }
+
+                String username = accessor.getUser().getName();
+
+                User user = userRepository.findByUsername(username)
+                        .orElseThrow(() ->
+                                new MessageDeliveryException("User not found"));
+
+                Order order = orderRepository.findById(parts[3])
+                        .orElseThrow(() ->
+                                new MessageDeliveryException("Order not found"));
+
+                boolean isAdmin =
+                        "ADMIN".equals(user.getRole());
+
+                boolean isCustomer =
+                        user.getId().equals(order.getUserId());
+
+                boolean isAssignedPartner =
+                        "DELIVERY_PARTNER".equals(user.getRole())
+                                && user.getId().equals(
+                                order.getDeliveryPartnerId()
+                        );
+
+                if (!isAdmin && !isCustomer && !isAssignedPartner) {
+                    throw new MessageDeliveryException(
+                            "You are not allowed to track this order"
+                    );
+                }
+            }
         }
 
-        // Clients must not send messages directly to broker topics
+        // Prevent clients from sending messages directly to broker topics
         if (StompCommand.SEND.equals(accessor.getCommand())) {
 
             String destination = accessor.getDestination();
 
-            if (destination != null && destination.startsWith("/topic/")) {
+            if (destination != null &&
+                    destination.startsWith("/topic/")) {
+
                 throw new MessageDeliveryException(
                         "Direct messages to topic destinations are not allowed"
                 );

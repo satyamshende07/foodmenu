@@ -8,6 +8,7 @@ import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.UserRepository;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
@@ -21,15 +22,18 @@ public class OrderService {
     private final OrderRepository orderRepository;
     private final UserRepository userRepository;
     private final EmailService emailService;
+    private final SimpMessagingTemplate messagingTemplate;
 
     public OrderService(
             OrderRepository orderRepository,
             UserRepository userRepository,
-            EmailService emailService) {
+            EmailService emailService,
+            SimpMessagingTemplate messagingTemplate) {
 
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.emailService = emailService;
+        this.messagingTemplate = messagingTemplate;
     }
 
     // Place a new order and send confirmation email
@@ -108,12 +112,7 @@ public class OrderService {
             );
         }
 
-        return new OrderTrackingDTO(
-                order.getId(),
-                order.getOrderStatus(),
-                order.getOrderDate(),
-                order.getTotalAmount()
-        );
+        return createTrackingDTO(order);
     }
 
     // Cancel an order
@@ -151,7 +150,12 @@ public class OrderService {
 
         order.setOrderStatus("CANCELLED");
 
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        // Notify connected clients
+        publishOrderUpdate(savedOrder);
+
+        return savedOrder;
     }
 
     // Update order status (Admin)
@@ -181,7 +185,12 @@ public class OrderService {
 
         order.setOrderStatus(status);
 
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        // Publish live status update
+        publishOrderUpdate(savedOrder);
+
+        return savedOrder;
     }
 
     // Assign order to a delivery partner (Admin)
@@ -262,6 +271,16 @@ public class OrderService {
                         "Delivery partner does not have a registered email."
                 );
             }
+
+            // Notify customer about the new delivery partner
+            publishOrderUpdate(savedOrder);
+
+            System.out.println(
+                    "Delivery partner assigned to order: "
+                            + savedOrder.getId()
+                            + " - Partner: "
+                            + savedOrder.getDeliveryPartnerName()
+            );
         }
 
         return savedOrder;
@@ -349,6 +368,57 @@ public class OrderService {
 
         order.setOrderStatus(status);
 
-        return orderRepository.save(order);
+        Order savedOrder = orderRepository.save(order);
+
+        // Publish live delivery status update
+        publishOrderUpdate(savedOrder);
+
+        return savedOrder;
+    }
+
+    // Create tracking DTO containing status and delivery partner information
+    private OrderTrackingDTO createTrackingDTO(Order order) {
+
+        return new OrderTrackingDTO(
+                order.getId(),
+                order.getOrderStatus(),
+                order.getOrderDate(),
+                order.getTotalAmount(),
+                order.getDeliveryPartnerId(),
+                order.getDeliveryPartnerName(),
+                order.getDeliveryPartnerId() != null
+        );
+    }
+
+    // Publish order updates to connected WebSocket clients
+    private void publishOrderUpdate(Order order) {
+
+        OrderTrackingDTO trackingUpdate = createTrackingDTO(order);
+
+        String destination = "/topic/orders/" + order.getId();
+
+        try {
+
+            messagingTemplate.convertAndSend(
+                    destination,
+                    trackingUpdate
+            );
+
+            System.out.println(
+                    "Real-time order update sent: "
+                            + order.getId()
+                            + " - Status: "
+                            + order.getOrderStatus()
+                            + " - Delivery Partner: "
+                            + order.getDeliveryPartnerName()
+            );
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "WebSocket notification could not be sent: "
+                            + e.getMessage()
+            );
+        }
     }
 }
