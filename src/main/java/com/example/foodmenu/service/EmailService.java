@@ -12,6 +12,9 @@ import org.springframework.stereotype.Service;
 
 import jakarta.mail.internet.MimeMessage;
 
+import java.net.URLEncoder;
+import java.nio.charset.StandardCharsets;
+
 @Service
 public class EmailService {
 
@@ -20,6 +23,10 @@ public class EmailService {
 
     @Value("${spring.mail.username}")
     private String senderEmail;
+
+    // Frontend URL used in customer feedback emails
+    @Value("${app.frontend-url:http://localhost:5173}")
+    private String frontendUrl;
 
     public EmailService(
             JavaMailSender mailSender,
@@ -101,7 +108,6 @@ public class EmailService {
                 new ByteArrayResource(invoicePdf)
         );
 
-        // Send email
         mailSender.send(message);
     }
 
@@ -177,7 +183,135 @@ public class EmailService {
 
         message.setText(emailBody.toString());
 
-        // Send assignment notification
         mailSender.send(message);
+    }
+
+    // Customer Feedback Invitation after order delivery
+    public void sendDeliveryFeedbackRequest(
+            String recipient,
+            Order order) throws Exception {
+
+        MimeMessage message = mailSender.createMimeMessage();
+
+        MimeMessageHelper helper =
+                new MimeMessageHelper(message, true, "UTF-8");
+
+        helper.setFrom(senderEmail);
+        helper.setTo(recipient);
+
+        helper.setSubject(
+                "How was your order? Share your feedback - Crave & Co."
+        );
+
+        // Build feedback page URL
+        String baseUrl = frontendUrl.replaceAll("/+$", "");
+
+        String feedbackUrl = baseUrl
+                + "/feedback?orderId="
+                + URLEncoder.encode(
+                order.getId(),
+                StandardCharsets.UTF_8
+        );
+        String emailBody = """
+                <html>
+                <body style="
+                    font-family: Arial, sans-serif;
+                    color: #333;
+                    background-color: #f8f5f0;
+                    padding: 25px;
+                ">
+
+                    <div style="
+                        max-width: 550px;
+                        margin: auto;
+                        background-color: #ffffff;
+                        padding: 30px;
+                        border-radius: 12px;
+                    ">
+
+                        <h1 style="
+                            color: #842d3a;
+                            text-align: center;
+                        ">
+                            Crave & Co.
+                        </h1>
+
+                        <h2 style="text-align: center;">
+                            Your order has been delivered! 🎉
+                        </h2>
+
+                        <p>Hello,</p>
+
+                        <p>
+                            Thank you for ordering from Crave & Co.
+                            We hope you enjoyed your food!
+                        </p>
+
+                        <p>
+                            <b>Order ID:</b> %s
+                        </p>
+
+                        <p>
+                            <b>Total Amount:</b> Rs. %s
+                        </p>
+
+                        <hr style="border: 1px solid #eee;">
+
+                        <h3 style="
+                            color: #842d3a;
+                            text-align: center;
+                        ">
+                            How was your experience?
+                        </h3>
+
+                        <p style="text-align: center;">
+                            Your feedback helps us improve our
+                            food and delivery service.
+                        </p>
+
+                        <div style="
+                            text-align: center;
+                            margin: 30px 0;
+                        ">
+
+                            <a href="%s" style="
+                                display: inline-block;
+                                padding: 14px 30px;
+                                background-color: #842d3a;
+                                color: #ffffff;
+                                text-decoration: none;
+                                border-radius: 7px;
+                                font-weight: bold;
+                            ">
+                                Give Feedback
+                            </a>
+
+                        </div>
+
+                        <p style="text-align: center;">
+                            Thank you for choosing Crave & Co.!
+                        </p>
+
+                        <p style="text-align: center;">
+                            Team Crave & Co.
+                        </p>
+
+                    </div>
+
+                </body>
+                </html>
+                """.formatted(
+                order.getId(),
+                order.getTotalAmount(),
+                feedbackUrl
+        );
+
+        helper.setText(emailBody, true);
+
+        mailSender.send(message);
+
+        System.out.println(
+                "Delivery feedback email sent to: " + recipient
+        );
     }
 }

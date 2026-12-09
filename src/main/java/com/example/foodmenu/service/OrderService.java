@@ -48,12 +48,14 @@ public class OrderService {
         order.setUserId(user.getId());
         order.setOrderStatus("PENDING");
         order.setOrderDate(LocalDateTime.now());
+        order.setFeedbackEmailSent(false);
 
         // Save order first
         Order savedOrder = orderRepository.save(order);
 
         // Send confirmation email
         if (user.getEmail() != null && !user.getEmail().isBlank()) {
+
             try {
                 emailService.sendOrderConfirmation(
                         user.getEmail(),
@@ -62,7 +64,8 @@ public class OrderService {
 
             } catch (Exception e) {
                 System.err.println(
-                        "Order email could not be sent: " + e.getMessage()
+                        "Order email could not be sent: "
+                                + e.getMessage()
                 );
             }
         }
@@ -72,6 +75,7 @@ public class OrderService {
 
     // Get all orders (Admin)
     public List<Order> getAllOrders() {
+
         return orderRepository.findAll();
     }
 
@@ -106,6 +110,7 @@ public class OrderService {
 
         // Verify order ownership
         if (!order.getUserId().equals(user.getId())) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You cannot track another user's order"
@@ -132,6 +137,7 @@ public class OrderService {
 
         // Verify order ownership
         if (!order.getUserId().equals(user.getId())) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You cannot cancel another user's order"
@@ -152,7 +158,7 @@ public class OrderService {
 
         Order savedOrder = orderRepository.save(order);
 
-        // Notify connected clients
+        // Publish real-time order update
         publishOrderUpdate(savedOrder);
 
         return savedOrder;
@@ -171,6 +177,7 @@ public class OrderService {
         );
 
         if (!validStatuses.contains(status)) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Invalid order status"
@@ -185,9 +192,16 @@ public class OrderService {
 
         order.setOrderStatus(status);
 
+        // Save updated order
         Order savedOrder = orderRepository.save(order);
 
-        // Publish live status update
+        // Send feedback email when order is delivered
+        if ("DELIVERED".equals(savedOrder.getOrderStatus())) {
+
+            sendFeedbackEmailIfNeeded(savedOrder);
+        }
+
+        // Publish real-time order update
         publishOrderUpdate(savedOrder);
 
         return savedOrder;
@@ -212,8 +226,9 @@ public class OrderService {
                         "Delivery partner not found"
                 ));
 
-        // Verify that the selected user is a delivery partner
+        // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Selected user is not a delivery partner"
@@ -230,7 +245,7 @@ public class OrderService {
             );
         }
 
-        // Check whether the assignment has changed
+        // Check whether assignment has changed
         boolean assignmentChanged =
                 !partner.getId().equals(order.getDeliveryPartnerId());
 
@@ -238,16 +253,17 @@ public class OrderService {
         order.setDeliveryPartnerId(partner.getId());
         order.setDeliveryPartnerName(partner.getUsername());
 
-        // Save the assigned order first
+        // Save assigned order first
         Order savedOrder = orderRepository.save(order);
 
-        // Send email only for a new or changed assignment
         if (assignmentChanged) {
 
+            // Send assignment email to delivery partner
             if (partner.getEmail() != null
                     && !partner.getEmail().isBlank()) {
 
                 try {
+
                     emailService.sendDeliveryAssignmentNotification(
                             partner.getEmail(),
                             savedOrder,
@@ -260,6 +276,7 @@ public class OrderService {
                     );
 
                 } catch (Exception e) {
+
                     System.err.println(
                             "Delivery assignment email could not be sent: "
                                     + e.getMessage()
@@ -267,12 +284,13 @@ public class OrderService {
                 }
 
             } else {
+
                 System.err.println(
                         "Delivery partner does not have a registered email."
                 );
             }
 
-            // Notify customer about the new delivery partner
+            // Notify customer about assigned delivery partner
             publishOrderUpdate(savedOrder);
 
             System.out.println(
@@ -297,6 +315,7 @@ public class OrderService {
 
         // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only delivery partners can access assigned orders"
@@ -319,6 +338,7 @@ public class OrderService {
                 ));
 
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only delivery partners can update delivery status"
@@ -331,8 +351,9 @@ public class OrderService {
                         "Order not found"
                 ));
 
-        // Verify that this order belongs to the logged-in partner
+        // Verify order assignment
         if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "This order is not assigned to you"
@@ -341,6 +362,7 @@ public class OrderService {
 
         // Partners can only update these delivery statuses
         if (!Set.of("OUT_FOR_DELIVERY", "DELIVERED").contains(status)) {
+
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Invalid delivery status"
@@ -368,15 +390,22 @@ public class OrderService {
 
         order.setOrderStatus(status);
 
+        // Save updated order
         Order savedOrder = orderRepository.save(order);
 
-        // Publish live delivery status update
+        // Send feedback email after delivery
+        if ("DELIVERED".equals(savedOrder.getOrderStatus())) {
+
+            sendFeedbackEmailIfNeeded(savedOrder);
+        }
+
+        // Publish real-time order update
         publishOrderUpdate(savedOrder);
 
         return savedOrder;
     }
 
-    // Create tracking DTO containing status and delivery partner information
+    // Create tracking DTO containing order and delivery partner information
     private OrderTrackingDTO createTrackingDTO(Order order) {
 
         return new OrderTrackingDTO(
@@ -395,7 +424,8 @@ public class OrderService {
 
         OrderTrackingDTO trackingUpdate = createTrackingDTO(order);
 
-        String destination = "/topic/orders/" + order.getId();
+        String destination =
+                "/topic/orders/" + order.getId();
 
         try {
 
@@ -417,6 +447,91 @@ public class OrderService {
 
             System.err.println(
                     "WebSocket notification could not be sent: "
+                            + e.getMessage()
+            );
+        }
+    }
+
+    // Send feedback email only once after successful delivery
+    private void sendFeedbackEmailIfNeeded(Order order) {
+
+        // Verify that order is delivered
+        if (!"DELIVERED".equals(order.getOrderStatus())) {
+            return;
+        }
+
+        // Prevent duplicate feedback emails
+        if (Boolean.TRUE.equals(order.getFeedbackEmailSent())) {
+
+            System.out.println(
+                    "Feedback email already sent for order: "
+                            + order.getId()
+            );
+
+            return;
+        }
+
+        try {
+
+            // Find the customer
+            if (order.getUserId() == null
+                    || order.getUserId().isBlank()) {
+
+                System.err.println(
+                        "Customer ID missing for order: "
+                                + order.getId()
+                );
+
+                return;
+            }
+
+            User customer = userRepository.findById(order.getUserId())
+                    .orElse(null);
+
+            if (customer == null) {
+
+                System.err.println(
+                        "Customer not found for order: "
+                                + order.getId()
+                );
+
+                return;
+            }
+
+            // Check customer email
+            if (customer.getEmail() == null
+                    || customer.getEmail().isBlank()) {
+
+                System.err.println(
+                        "Customer email not available for order: "
+                                + order.getId()
+                );
+
+                return;
+            }
+
+            // Send feedback invitation email
+            emailService.sendDeliveryFeedbackRequest(
+                    customer.getEmail(),
+                    order
+            );
+
+            // Mark feedback email as sent only after successful sending
+            order.setFeedbackEmailSent(true);
+
+            orderRepository.save(order);
+
+            System.out.println(
+                    "Feedback invitation sent to customer: "
+                            + customer.getEmail()
+            );
+
+        } catch (Exception e) {
+
+            System.err.println(
+                    "Feedback invitation email failed for order "
+                            + order.getId()
+                            + ": "
                             + e.getMessage()
             );
         }

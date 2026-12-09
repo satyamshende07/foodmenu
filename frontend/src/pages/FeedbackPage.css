@@ -1,0 +1,250 @@
+
+.customer-feedback-page {
+  min-height: 100vh;
+  padding: 70px 20px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  background: #100e0d;
+  color: #f7f0e7;
+}
+
+.customer-feedback-card {
+  width: 100%;
+  max-width: 650px;
+  padding: 45px;
+  background: linear-gradient(145deg, #241b17, #171311);
+  border: 1px solid #80643b;
+  border-radius: 18px;
+  box-shadow: 0 15px 45px rgba(0, 0, 0, 0.4);
+}
+
+.feedback-brand {
+  text-align: center;
+  font-family: Georgia, serif;
+  font-size: 30px;
+  font-weight: bold;
+  color: #f7f0e7;
+  margin-bottom: 35px;
+}
+
+.feedback-brand span {
+  color: #d6a943;
+}
+
+.feedback-heading {
+  text-align: center;
+  margin-bottom: 30px;
+}
+
+.feedback-heading > span {
+  display: block;
+  color: #d6a943;
+  font-size: 12px;
+  font-weight: bold;
+  letter-spacing: 3px;
+  margin-bottom: 14px;
+}
+
+.feedback-heading h1 {
+  font-family: Georgia, serif;
+  font-size: 34px;
+  margin-bottom: 12px;
+  color: #f7f0e7;
+}
+
+.feedback-heading p {
+  color: #c5b9a9;
+  line-height: 1.7;
+}
+
+.feedback-order-id {
+  padding: 15px;
+  margin-bottom: 28px;
+  border: 1px solid #594630;
+  border-radius: 9px;
+  background: rgba(214, 169, 67, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  overflow-wrap: anywhere;
+}
+
+.feedback-order-id span {
+  color: #c7b9a6;
+  font-size: 13px;
+}
+
+.feedback-order-id strong {
+  color: #d6a943;
+}
+
+.feedback-rating-section {
+  text-align: center;
+  margin: 30px 0;
+}
+
+.feedback-rating-section h3 {
+  color: #f7f0e7;
+  margin-bottom: 18px;
+}
+
+.feedback-stars {
+  display: flex;
+  justify-content: center;
+  gap: 12px;
+}
+
+.feedback-star {
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: #665d53;
+  font-size: 43px;
+  cursor: pointer;
+  transition: transform 0.2s ease, color 0.2s ease;
+}
+
+.feedback-star:hover {
+  transform: scale(1.15);
+  color: #d6a943;
+}
+
+.feedback-star.active {
+  color: #d6a943;
+}
+
+.feedback-rating-section p {
+  color: #d6a943;
+  margin-top: 12px;
+  font-weight: 600;
+}
+
+.feedback-message-section {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 25px;
+}
+
+.feedback-message-section label {
+  color: #e8c77b;
+  font-weight: 600;
+}
+
+.feedback-message-section textarea {
+  width: 100%;
+  padding: 15px;
+  border: 1px solid #80643b;
+  border-radius: 9px;
+  outline: none;
+  resize: vertical;
+  background: #171311;
+  color: #fff;
+  font-family: inherit;
+  font-size: 15px;
+}
+
+.feedback-message-section textarea:focus {
+  border-color: #d6a943;
+  box-shadow: 0 0 0 2px rgba(214, 169, 67, 0.12);
+}
+
+.feedback-message-section textarea::placeholder {
+  color: #897d70;
+}
+
+.feedback-message-section small {
+  align-self: flex-end;
+  color: #a89b8c;
+}
+
+.feedback-submit-button,
+.feedback-home-button {
+  display: block;
+  width: 100%;
+  padding: 15px;
+  border: none;
+  border-radius: 9px;
+  background: #842d3a;
+  color: white;
+  font-size: 16px;
+  font-weight: bold;
+  text-align: center;
+  text-decoration: none;
+  cursor: pointer;
+  transition: background 0.2s ease;
+}
+
+.feedback-submit-button:hover,
+.feedback-home-button:hover {
+  background: #a53a49;
+}
+
+.feedback-submit-button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+.feedback-error {
+  padding: 12px;
+  margin-bottom: 18px;
+  border: 1px solid #a63d3d;
+  border-radius: 8px;
+  background: rgba(166, 61, 61, 0.12);
+  color: #ff9292;
+}
+
+.feedback-success {
+  text-align: center;
+  padding: 25px 0;
+}
+
+.feedback-success-icon {
+  width: 75px;
+  height: 75px;
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  margin: 0 auto 22px;
+  border-radius: 50%;
+  background: rgba(40, 160, 100, 0.15);
+  border: 2px solid #36a875;
+  color: #43c58c;
+  font-size: 40px;
+}
+
+.feedback-success h1 {
+  font-family: Georgia, serif;
+  font-size: 36px;
+  margin-bottom: 15px;
+}
+
+.feedback-success p {
+  color: #c5b9a9;
+  line-height: 1.8;
+  margin-bottom: 30px;
+}
+
+.feedback-home-button {
+  max-width: 250px;
+  margin: auto;
+}
+
+@media (max-width: 600px) {
+  .customer-feedback-page {
+    padding: 30px 14px;
+  }
+
+  .customer-feedback-card {
+    padding: 28px 20px;
+  }
+
+  .feedback-heading h1 {
+    font-size: 28px;
+  }
+
+  .feedback-star {
+    font-size: 36px;
+  }
+}

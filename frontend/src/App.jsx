@@ -19,6 +19,7 @@ import Wishlist from "./pages/Wishlist";
 import MyAddresses from "./pages/MyAddresses";
 import CraveTogether from "./pages/CraveTogether";
 import DeliveryPartnerDashboard from "./pages/DeliveryPartnerDashboard";
+import FeedbackPage from "./pages/FeedbackPage";
 
 function App() {
 
@@ -434,6 +435,11 @@ function App() {
             )
           }
         />
+        {/* Customer Feedback Page */}
+<Route
+  path="/feedback"
+  element={<FeedbackPage />}
+/>
 
       </Routes>
 
