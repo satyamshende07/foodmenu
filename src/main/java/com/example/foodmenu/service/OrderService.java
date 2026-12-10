@@ -47,6 +47,7 @@ public class OrderService {
 
         order.setUserId(user.getId());
         order.setOrderStatus("PENDING");
+        order.setPaymentStatus("PENDING");
         order.setOrderDate(LocalDateTime.now());
         order.setFeedbackEmailSent(false);
 
@@ -405,6 +406,77 @@ public class OrderService {
         return savedOrder;
     }
 
+    // Mark COD order as paid (Delivery Partner)
+    public Order markOrderAsPaid(String orderId, String username) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        // Verify delivery partner role
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can mark orders as paid"
+            );
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        // Verify order assignment
+        if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to you"
+            );
+        }
+
+        // Only Cash on Delivery orders can be marked paid here
+        if (!"COD".equals(order.getPaymentMethod())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Only Cash on Delivery orders can be marked paid"
+            );
+        }
+
+        // Allow payment confirmation only during or after delivery
+        if (!Set.of("OUT_FOR_DELIVERY", "DELIVERED")
+                .contains(order.getOrderStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Payment can only be confirmed during or after delivery"
+            );
+        }
+
+        // Prevent duplicate payment confirmation
+        if ("PAID".equals(order.getPaymentStatus())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This order is already marked as paid"
+            );
+        }
+
+        order.setPaymentStatus("PAID");
+
+        Order savedOrder = orderRepository.save(order);
+
+        // Notify customer about payment update
+        publishOrderUpdate(savedOrder);
+
+        return savedOrder;
+    }
+
     // Create tracking DTO containing order and delivery partner information
     private OrderTrackingDTO createTrackingDTO(Order order) {
 
@@ -415,7 +487,8 @@ public class OrderService {
                 order.getTotalAmount(),
                 order.getDeliveryPartnerId(),
                 order.getDeliveryPartnerName(),
-                order.getDeliveryPartnerId() != null
+                order.getDeliveryPartnerId() != null,
+                order.getPaymentStatus()
         );
     }
 

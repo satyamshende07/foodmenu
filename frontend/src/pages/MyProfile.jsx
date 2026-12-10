@@ -1,801 +1,809 @@
 
-import { useEffect, useState } from "react";
-import { Client } from "@stomp/stompjs";
-import DeliveryTrackingMap from "../components/DeliveryTrackingMap";
+  import { useEffect, useState } from "react";
+  import { Client } from "@stomp/stompjs";
+  import DeliveryTrackingMap from "../components/DeliveryTrackingMap";
 
-import {
-  getUserProfile,
-  updateUsername,
-} from "../services/authService";
+  import {
+    getUserProfile,
+    updateUsername,
+  } from "../services/authService";
 
-import api from "../services/api";
-import { trackOrder } from "../services/orderTrackingService";
-import { generateInvoice } from "../services/invoiceService";
+  import api from "../services/api";
+  import { trackOrder } from "../services/orderTrackingService";
+  import { generateInvoice } from "../services/invoiceService";
 
-const orderStages = [
-  "PENDING",
-  "CONFIRMED",
-  "PREPARING",
-  "OUT_FOR_DELIVERY",
-  "DELIVERED",
-];
+  const orderStages = [
+    "PENDING",
+    "CONFIRMED",
+    "PREPARING",
+    "OUT_FOR_DELIVERY",
+    "DELIVERED",
+  ];
 
-function MyProfile() {
+  function MyProfile() {
 
-  const [profile, setProfile] = useState(null);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+    const [profile, setProfile] = useState(null);
+    const [loading, setLoading] = useState(true);
+    const [error, setError] = useState("");
 
-  const [orders, setOrders] = useState([]);
-  const [ordersLoading, setOrdersLoading] = useState(true);
+    const [orders, setOrders] = useState([]);
+    const [ordersLoading, setOrdersLoading] = useState(true);
 
-  const [selectedOrder, setSelectedOrder] = useState(null);
-  const [deliveryLocations, setDeliveryLocations] = useState({});
+    const [selectedOrder, setSelectedOrder] = useState(null);
+    const [trackingOrder, setTrackingOrder] = useState(null);
+    const [deliveryLocations, setDeliveryLocations] = useState({});
 
-  // Order Tracking
-  const [trackingLoading, setTrackingLoading] = useState(false);
-  const [trackingError, setTrackingError] = useState("");
+    // Order Tracking
+    const [trackingLoading, setTrackingLoading] = useState(false);
+    const [trackingError, setTrackingError] = useState("");
 
-  // Edit Profile states
-  const [isEditing, setIsEditing] = useState(false);
-  const [newUsername, setNewUsername] = useState("");
-  const [profileMessage, setProfileMessage] = useState("");
-  const [profileError, setProfileError] = useState("");
-  const [savingProfile, setSavingProfile] = useState(false);
+    // Edit Profile states
+    const [isEditing, setIsEditing] = useState(false);
+    const [newUsername, setNewUsername] = useState("");
+    const [profileMessage, setProfileMessage] = useState("");
+    const [profileError, setProfileError] = useState("");
+    const [savingProfile, setSavingProfile] = useState(false);
 
-  const getOrderStageIndex = (status) => {
-    return orderStages.indexOf(status);
-  };
-
-  // Fetch profile and orders
-  useEffect(() => {
-
-    const fetchProfile = async () => {
-
-      try {
-        const data = await getUserProfile();
-        setProfile(data);
-
-      } catch (error) {
-        console.error("Failed to fetch profile:", error);
-        setError("Unable to load profile. Please try again.");
-
-      } finally {
-        setLoading(false);
-      }
+    const getOrderStageIndex = (status) => {
+      return orderStages.indexOf(status);
     };
 
-    const fetchOrders = async () => {
+    // Fetch profile and orders
+    useEffect(() => {
 
-      try {
-        const response = await api.get("/orders/my-orders");
-        setOrders(response.data);
+      const fetchProfile = async () => {
 
-      } catch (error) {
-        console.error("Failed to fetch orders:", error);
+        try {
+          const data = await getUserProfile();
+          setProfile(data);
 
-      } finally {
-        setOrdersLoading(false);
-      }
-    };
+        } catch (error) {
+          console.error("Failed to fetch profile:", error);
+          setError("Unable to load profile. Please try again.");
 
-    fetchProfile();
-    fetchOrders();
+        } finally {
+          setLoading(false);
+        }
+      };
 
-  }, []);
+      const fetchOrders = async () => {
 
-  // Get IDs of active orders for WebSocket subscriptions
-  const activeOrderIds = orders
-    .filter((order) =>
-      [
-        "PENDING",
-        "CONFIRMED",
-        "PREPARING",
-        "OUT_FOR_DELIVERY",
-      ].includes(order.orderStatus)
+        try {
+          const response = await api.get("/orders/my-orders");
+          setOrders(response.data);
+
+        } catch (error) {
+          console.error("Failed to fetch orders:", error);
+
+        } finally {
+          setOrdersLoading(false);
+        }
+      };
+
+      fetchProfile();
+      fetchOrders();
+
+    }, []);
+
+
+
+    // Get all order IDs for WebSocket subscriptions, including delivered orders.
+    // Delivered orders remain subscribed so customers receive payment-status updates.
+    const activeOrderIds = orders
+      .map((order) => order.id)
+      .filter(Boolean)
+      .join(",");
+
+    // Keep GPS location subscriptions limited to orders currently out for delivery.
+    const outForDeliveryOrderIds = orders
+    .filter(
+      (order) => order.orderStatus === "OUT_FOR_DELIVERY"
     )
     .map((order) => order.id)
     .filter(Boolean)
     .join(",");
 
-    const outForDeliveryOrderIds = orders
-  .filter(
-    (order) => order.orderStatus === "OUT_FOR_DELIVERY"
-  )
-  .map((order) => order.id)
-  .filter(Boolean)
-  .join(",");
+    // Real-time order tracking using WebSocket
+    useEffect(() => {
 
-  // Real-time order tracking using WebSocket
-  useEffect(() => {
+      if (!activeOrderIds) {
+        return;
+      }
 
-    if (!activeOrderIds) {
-      return;
-    }
+      const token = localStorage.getItem("token");
 
-    const token = localStorage.getItem("token");
+      if (!token) {
+        return;
+      }
 
-    if (!token) {
-      return;
-    }
+      const subscriptions = [];
 
-    const subscriptions = [];
+      const client = new Client({
 
-    const client = new Client({
+        brokerURL: "ws://localhost:8080/ws",
 
-      brokerURL: "ws://localhost:8080/ws",
+        connectHeaders: {
+          Authorization: `Bearer ${token}`,
+        },
 
-      connectHeaders: {
-        Authorization: `Bearer ${token}`,
-      },
+        reconnectDelay: 5000,
 
-      reconnectDelay: 5000,
+        onConnect: () => {
 
-      onConnect: () => {
+          console.log(
+            "Connected to order tracking WebSocket"
+          );
 
-        console.log(
-          "Connected to order tracking WebSocket"
-        );
+          // Remove previous subscriptions after reconnect
+          subscriptions.forEach((subscription) => {
+            subscription.unsubscribe();
+          });
 
-        // Remove previous subscriptions after reconnect
+          subscriptions.length = 0;
+
+          // Subscribe to each active order
+          activeOrderIds.split(",").forEach((orderId) => {
+
+            const subscription = client.subscribe(
+              `/topic/orders/${orderId}`,
+              (message) => {
+
+                try {
+
+                  const trackingUpdate = JSON.parse(message.body);
+
+                  if (!trackingUpdate.orderId) {
+                    return;
+                  }
+
+                  console.log(
+                    "Live order update:",
+                    trackingUpdate
+                  );
+
+                  // Update order history immediately
+                  setOrders((previousOrders) =>
+                    previousOrders.map((order) =>
+                      order.id === trackingUpdate.orderId
+                        ? {
+                            ...order,
+                            ...trackingUpdate,
+                          }
+                        : order
+                    )
+                  );
+
+                  // Update order popup if it is open
+                  setSelectedOrder((previousOrder) => {
+
+                    if (
+                      previousOrder?.id === trackingUpdate.orderId
+                    ) {
+                      return {
+                        ...previousOrder,
+                        ...trackingUpdate,
+                      };
+                    }
+
+                    return previousOrder;
+                  });
+
+                } catch (error) {
+
+                  console.error(
+                    "Unable to process order update:",
+                    error
+                  );
+                }
+              }
+            );
+
+            subscriptions.push(subscription);
+
+          });
+
+  // Subscribe to live delivery location updates
+  outForDeliveryOrderIds
+    .split(",")
+    .filter(Boolean)
+    .forEach((orderId) => {
+
+      const locationSubscription = client.subscribe(
+        `/topic/orders/${orderId}/location`,
+        (message) => {
+          try {
+            const locationUpdate = JSON.parse(message.body);
+
+            console.log(
+              "Live delivery location:",
+              locationUpdate
+            );
+
+            if (
+              !Number.isFinite(locationUpdate.latitude) ||
+              !Number.isFinite(locationUpdate.longitude)
+            ) {
+              return;
+            }
+
+            setDeliveryLocations((previousLocations) => ({
+              ...previousLocations,
+              [orderId]: locationUpdate,
+            }));
+
+          } catch (error) {
+            console.error(
+              "Unable to process delivery location:",
+              error
+            );
+          }
+        }
+      );
+
+      subscriptions.push(locationSubscription);
+    });
+
+        },
+
+        onStompError: (frame) => {
+
+          console.error(
+            "WebSocket STOMP error:",
+            frame.headers.message
+          );
+        },
+
+        onWebSocketError: (error) => {
+
+          console.error(
+            "WebSocket connection error:",
+            error
+          );
+        },
+
+      });
+
+      client.activate();
+
+      // Cleanup WebSocket connection
+      return () => {
+
         subscriptions.forEach((subscription) => {
           subscription.unsubscribe();
         });
 
-        subscriptions.length = 0;
+        client.deactivate();
+      };
 
-        // Subscribe to each active order
-        activeOrderIds.split(",").forEach((orderId) => {
+    }, [activeOrderIds, outForDeliveryOrderIds]);
 
-          const subscription = client.subscribe(
-            `/topic/orders/${orderId}`,
-            (message) => {
+    // Close popup with Escape key
+    useEffect(() => {
 
-              try {
+      if (selectedOrder === null && trackingOrder === null) {
+        return;
+      }
 
-                const trackingUpdate = JSON.parse(message.body);
+      const handleEscape = (event) => {
 
-                if (!trackingUpdate.orderId) {
-                  return;
-                }
+        if (event.key === "Escape") {
 
-                console.log(
-                  "Live order update:",
-                  trackingUpdate
-                );
+          event.preventDefault();
+          event.stopPropagation();
 
-                // Update order history immediately
-                setOrders((previousOrders) =>
-                  previousOrders.map((order) =>
-                    order.id === trackingUpdate.orderId
-                      ? {
-                          ...order,
-                          ...trackingUpdate,
-                        }
-                      : order
-                  )
-                );
-
-                // Update order popup if it is open
-                setSelectedOrder((previousOrder) => {
-
-                  if (
-                    previousOrder?.id === trackingUpdate.orderId
-                  ) {
-                    return {
-                      ...previousOrder,
-                      ...trackingUpdate,
-                    };
-                  }
-
-                  return previousOrder;
-                });
-
-              } catch (error) {
-
-                console.error(
-                  "Unable to process order update:",
-                  error
-                );
-              }
-            }
-          );
-
-          subscriptions.push(subscription);
-
-        });
-
-// Subscribe to live delivery location updates
-outForDeliveryOrderIds
-  .split(",")
-  .filter(Boolean)
-  .forEach((orderId) => {
-
-    const locationSubscription = client.subscribe(
-      `/topic/orders/${orderId}/location`,
-      (message) => {
-        try {
-          const locationUpdate = JSON.parse(message.body);
-
-          console.log(
-            "Live delivery location:",
-            locationUpdate
-          );
-
-          if (
-            !Number.isFinite(locationUpdate.latitude) ||
-            !Number.isFinite(locationUpdate.longitude)
-          ) {
-            return;
-          }
-
-          setDeliveryLocations((previousLocations) => ({
-            ...previousLocations,
-            [orderId]: locationUpdate,
-          }));
-
-        } catch (error) {
-          console.error(
-            "Unable to process delivery location:",
-            error
-          );
+          setSelectedOrder(null);
+          setTrackingOrder(null);
         }
-      }
-    );
+      };
 
-    subscriptions.push(locationSubscription);
-  });
-
-      },
-
-      onStompError: (frame) => {
-
-        console.error(
-          "WebSocket STOMP error:",
-          frame.headers.message
-        );
-      },
-
-      onWebSocketError: (error) => {
-
-        console.error(
-          "WebSocket connection error:",
-          error
-        );
-      },
-
-    });
-
-    client.activate();
-
-    // Cleanup WebSocket connection
-    return () => {
-
-      subscriptions.forEach((subscription) => {
-        subscription.unsubscribe();
-      });
-
-      client.deactivate();
-    };
-
-  }, [activeOrderIds, outForDeliveryOrderIds]);
-
-  // Close popup with Escape key
-  useEffect(() => {
-
-    if (selectedOrder === null) {
-      return;
-    }
-
-    const handleEscape = (event) => {
-
-      if (event.key === "Escape") {
-
-        event.preventDefault();
-        event.stopPropagation();
-
-        setSelectedOrder(null);
-      }
-    };
-
-    document.addEventListener(
-      "keydown",
-      handleEscape,
-      true
-    );
-
-    return () => {
-
-      document.removeEventListener(
+      document.addEventListener(
         "keydown",
         handleEscape,
         true
       );
+
+      return () => {
+
+        document.removeEventListener(
+          "keydown",
+          handleEscape,
+          true
+        );
+      };
+
+    }, [selectedOrder, trackingOrder]);
+
+    // Refresh tracking details manually
+    
+
+const handleTrackOrder = async (orderId) => {
+  const existingOrder = orders.find(
+    (order) => order.id === orderId
+  );
+
+  if (!existingOrder) {
+    setTrackingError("Order not found.");
+    return;
+  }
+
+  // Open the tracking popup immediately.
+  setSelectedOrder(null);
+  setTrackingOrder(existingOrder);
+  setTrackingError("");
+  setTrackingLoading(true);
+
+  try {
+    const trackingData = await trackOrder(orderId);
+
+    const updatedOrder = {
+      ...existingOrder,
+      ...trackingData,
     };
 
-  }, [selectedOrder]);
-
-  // Refresh tracking details manually
-  const handleTrackOrder = async (orderId) => {
-
-    try {
-
-      setTrackingLoading(true);
-      setTrackingError("");
-
-      const trackingData = await trackOrder(orderId);
-
-      setOrders((previousOrders) =>
-        previousOrders.map((order) =>
-          order.id === orderId
-            ? {
-                ...order,
-                ...trackingData,
-              }
-            : order
-        )
-      );
-
-      setSelectedOrder((previousOrder) =>
-        previousOrder?.id === orderId
-          ? {
-              ...previousOrder,
-              ...trackingData,
-            }
-          : previousOrder
-      );
-
-    } catch (error) {
-
-      console.error("Order tracking error:", error);
-
-      setTrackingError(
-        error.response?.data?.message ||
-        "Unable to refresh order tracking."
-      );
-
-    } finally {
-      setTrackingLoading(false);
-    }
-  };
-
-  // Cancel order
-  const handleCancelOrder = async (orderId) => {
-
-    const confirmed = window.confirm(
-      "Are you sure you want to cancel this order?"
+    setOrders((previousOrders) =>
+      previousOrders.map((order) =>
+        order.id === orderId ? updatedOrder : order
+      )
     );
 
-    if (!confirmed) {
-      return;
-    }
+    setTrackingOrder((previousOrder) =>
+      previousOrder?.id === orderId
+        ? { ...previousOrder, ...trackingData }
+        : previousOrder
+    );
+  } catch (error) {
+    console.error("Order tracking error:", error);
 
-    try {
+    setTrackingError(
+      error.response?.data?.message ||
+      error.message ||
+      "Unable to refresh order tracking."
+    );
+  } finally {
+    setTrackingLoading(false);
+  }
+};
 
-      await api.put(`/orders/${orderId}/cancel`);
 
-      setOrders((previousOrders) =>
-        previousOrders.map((order) =>
-          order.id === orderId
+
+    // Cancel order
+    const handleCancelOrder = async (orderId) => {
+
+      const confirmed = window.confirm(
+        "Are you sure you want to cancel this order?"
+      );
+
+      if (!confirmed) {
+        return;
+      }
+
+      try {
+
+        await api.put(`/orders/${orderId}/cancel`);
+
+        setOrders((previousOrders) =>
+          previousOrders.map((order) =>
+            order.id === orderId
+              ? {
+                  ...order,
+                  orderStatus: "CANCELLED",
+                }
+              : order
+          )
+        );
+
+        // Update selected order if its popup is open
+        setSelectedOrder((previousOrder) =>
+          previousOrder?.id === orderId
             ? {
-                ...order,
+                ...previousOrder,
                 orderStatus: "CANCELLED",
               }
-            : order
-        )
-      );
+            : previousOrder
+        );
 
-      // Update selected order if its popup is open
-      setSelectedOrder((previousOrder) =>
-        previousOrder?.id === orderId
-          ? {
-              ...previousOrder,
-              orderStatus: "CANCELLED",
-            }
-          : previousOrder
-      );
+        alert("Order cancelled successfully!");
 
-      alert("Order cancelled successfully!");
+      } catch (error) {
 
-    } catch (error) {
+        console.error("Order cancellation failed:", error);
 
-      console.error("Order cancellation failed:", error);
+        alert(
+          error.response?.data?.message ||
+          "Unable to cancel this order."
+        );
+      }
+    };
 
-      alert(
-        error.response?.data?.message ||
-        "Unable to cancel this order."
+    // Update username
+    const handleUpdateUsername = async (event) => {
+
+      event.preventDefault();
+
+      setProfileMessage("");
+      setProfileError("");
+
+      const trimmedUsername = newUsername.trim();
+
+      if (!trimmedUsername) {
+        setProfileError("Username cannot be empty.");
+        return;
+      }
+
+      if (trimmedUsername === profile.username) {
+        setProfileError("Please enter a different username.");
+        return;
+      }
+
+      try {
+
+        setSavingProfile(true);
+
+        const response = await updateUsername(trimmedUsername);
+
+        // Save the new JWT
+        localStorage.setItem("token", response.token);
+
+        // Update profile immediately
+        setProfile(response.user);
+
+        setNewUsername("");
+        setIsEditing(false);
+
+        setProfileMessage(
+          "Username updated successfully!"
+        );
+
+      } catch (error) {
+
+        console.error("Username update failed:", error);
+
+        setProfileError(
+          error.response?.data?.message ||
+          "Unable to update username. Please try again."
+        );
+
+      } finally {
+        setSavingProfile(false);
+      }
+    };
+
+    // Loading state
+    if (loading) {
+
+      return (
+        <div className="profile-status">
+
+          <div className="profile-loader"></div>
+
+          <p>Loading your profile...</p>
+
+        </div>
       );
     }
-  };
 
-  // Update username
-  const handleUpdateUsername = async (event) => {
-
-    event.preventDefault();
-
-    setProfileMessage("");
-    setProfileError("");
-
-    const trimmedUsername = newUsername.trim();
-
-    if (!trimmedUsername) {
-      setProfileError("Username cannot be empty.");
-      return;
-    }
-
-    if (trimmedUsername === profile.username) {
-      setProfileError("Please enter a different username.");
-      return;
-    }
-
-    try {
-
-      setSavingProfile(true);
-
-      const response = await updateUsername(trimmedUsername);
-
-      // Save the new JWT
-      localStorage.setItem("token", response.token);
-
-      // Update profile immediately
-      setProfile(response.user);
-
-      setNewUsername("");
-      setIsEditing(false);
-
-      setProfileMessage(
-        "Username updated successfully!"
+    // Error state
+    if (error) {
+      return (
+        <div className="profile-error">
+          {error}
+        </div>
       );
-
-    } catch (error) {
-
-      console.error("Username update failed:", error);
-
-      setProfileError(
-        error.response?.data?.message ||
-        "Unable to update username. Please try again."
-      );
-
-    } finally {
-      setSavingProfile(false);
     }
-  };
 
-  // Loading state
-  if (loading) {
+    if (!profile) {
+
+      return (
+        <div className="profile-error">
+          Profile not found.
+        </div>
+      );
+    }
+
+    const initials = profile.username
+      ? profile.username.slice(0, 2).toUpperCase()
+      : "CC";
+
+    // Order statistics
+    const totalOrders = orders.length;
+
+    const deliveredOrders = orders.filter(
+      (order) => order.orderStatus === "DELIVERED"
+    ).length;
+
+    const pendingOrders = orders.filter(
+      (order) =>
+        [
+          "PENDING",
+          "CONFIRMED",
+          "PREPARING",
+          "OUT_FOR_DELIVERY",
+        ].includes(order.orderStatus)
+    ).length;
 
     return (
-      <div className="profile-status">
 
-        <div className="profile-loader"></div>
+      <div className="profile-page">
 
-        <p>Loading your profile...</p>
+        <div className="profile-header">
 
-      </div>
-    );
-  }
+          <span className="profile-eyebrow">
+            YOUR ACCOUNT
+          </span>
 
-  // Error state
-  if (error) {
-    return (
-      <div className="profile-error">
-        {error}
-      </div>
-    );
-  }
+          <h1>My Profile</h1>
 
-  if (!profile) {
-
-    return (
-      <div className="profile-error">
-        Profile not found.
-      </div>
-    );
-  }
-
-  const initials = profile.username
-    ? profile.username.slice(0, 2).toUpperCase()
-    : "CC";
-
-  // Order statistics
-  const totalOrders = orders.length;
-
-  const deliveredOrders = orders.filter(
-    (order) => order.orderStatus === "DELIVERED"
-  ).length;
-
-  const pendingOrders = orders.filter(
-    (order) =>
-      [
-        "PENDING",
-        "CONFIRMED",
-        "PREPARING",
-        "OUT_FOR_DELIVERY",
-      ].includes(order.orderStatus)
-  ).length;
-
-  return (
-
-    <div className="profile-page">
-
-      <div className="profile-header">
-
-        <span className="profile-eyebrow">
-          YOUR ACCOUNT
-        </span>
-
-        <h1>My Profile</h1>
-
-        <p>
-          Manage your Crave & Co. account details.
-        </p>
-
-      </div>
-
-      <div className="profile-card">
-
-        {/* Order Statistics */}
-        <div className="profile-order-stats">
-
-          <div className="profile-stat-card">
-
-            <span>📦</span>
-
-            <h3>{totalOrders}</h3>
-
-            <p>Total Orders</p>
-
-          </div>
-
-          <div className="profile-stat-card">
-
-            <span>✅</span>
-
-            <h3>{deliveredOrders}</h3>
-
-            <p>Delivered</p>
-
-          </div>
-
-          <div className="profile-stat-card">
-
-            <span>🚚</span>
-
-            <h3>{pendingOrders}</h3>
-
-            <p>In Progress</p>
-
-          </div>
+          <p>
+            Manage your Crave & Co. account details.
+          </p>
 
         </div>
 
-        {/* Profile Information */}
-        <div className="profile-top">
+        <div className="profile-card">
 
-          <div className="profile-avatar">
-            {initials}
+          {/* Order Statistics */}
+          <div className="profile-order-stats">
+
+            <div className="profile-stat-card">
+
+              <span>📦</span>
+
+              <h3>{totalOrders}</h3>
+
+              <p>Total Orders</p>
+
+            </div>
+
+            <div className="profile-stat-card">
+
+              <span>✅</span>
+
+              <h3>{deliveredOrders}</h3>
+
+              <p>Delivered</p>
+
+            </div>
+
+            <div className="profile-stat-card">
+
+              <span>🚚</span>
+
+              <h3>{pendingOrders}</h3>
+
+              <p>In Progress</p>
+
+            </div>
+
           </div>
 
-          <div className="profile-user-info">
+          {/* Profile Information */}
+          <div className="profile-top">
 
-            <h2>{profile.username}</h2>
+            <div className="profile-avatar">
+              {initials}
+            </div>
 
-            <button
-              type="button"
-              className="edit-profile-btn"
-              onClick={() => {
+            <div className="profile-user-info">
 
-                setNewUsername(profile.username);
-                setIsEditing(true);
-
-                setProfileMessage("");
-                setProfileError("");
-
-              }}
-            >
-              ✏️ Edit Profile
-            </button>
-
-          </div>
-
-        </div>
-
-        <div className="profile-divider"></div>
-
-        {/* Success Message */}
-        {profileMessage && (
-
-          <div className="profile-success-message">
-            {profileMessage}
-          </div>
-
-        )}
-
-        {/* Edit Profile Form */}
-        {isEditing && (
-
-          <form
-            className="edit-profile-form"
-            onSubmit={handleUpdateUsername}
-          >
-
-            <h3>Edit Your Profile</h3>
-
-            <label htmlFor="newUsername">
-              Username
-            </label>
-
-            <input
-              id="newUsername"
-              type="text"
-              value={newUsername}
-              onChange={(event) =>
-                setNewUsername(event.target.value)
-              }
-              placeholder="Enter new username"
-              required
-            />
-
-            {profileError && (
-
-              <p className="profile-edit-error">
-                {profileError}
-              </p>
-
-            )}
-
-            <div className="edit-profile-actions">
-
-              <button
-                type="submit"
-                disabled={savingProfile}
-              >
-
-                {savingProfile
-                  ? "Saving..."
-                  : "Save Changes"}
-
-              </button>
+              <h2>{profile.username}</h2>
 
               <button
                 type="button"
+                className="edit-profile-btn"
                 onClick={() => {
 
-                  setIsEditing(false);
-                  setNewUsername("");
+                  setNewUsername(profile.username);
+                  setIsEditing(true);
+
+                  setProfileMessage("");
                   setProfileError("");
 
                 }}
               >
-                Cancel
+                ✏️ Edit Profile
               </button>
 
             </div>
 
-          </form>
-
-        )}
-
-        {/* Account Information */}
-        <div className="profile-details-heading">
-
-          <h3>Account Information</h3>
-
-          <span>Personal details</span>
-
-        </div>
-
-        <div className="profile-detail">
-
-          <div className="detail-icon">
-            👤
           </div>
 
-          <div>
+          <div className="profile-divider"></div>
 
-            <span>Username</span>
+          {/* Success Message */}
+          {profileMessage && (
 
-            <strong>{profile.username}</strong>
+            <div className="profile-success-message">
+              {profileMessage}
+            </div>
+
+          )}
+
+          {/* Edit Profile Form */}
+          {isEditing && (
+
+            <form
+              className="edit-profile-form"
+              onSubmit={handleUpdateUsername}
+            >
+
+              <h3>Edit Your Profile</h3>
+
+              <label htmlFor="newUsername">
+                Username
+              </label>
+
+              <input
+                id="newUsername"
+                type="text"
+                value={newUsername}
+                onChange={(event) =>
+                  setNewUsername(event.target.value)
+                }
+                placeholder="Enter new username"
+                required
+              />
+
+              {profileError && (
+
+                <p className="profile-edit-error">
+                  {profileError}
+                </p>
+
+              )}
+
+              <div className="edit-profile-actions">
+
+                <button
+                  type="submit"
+                  disabled={savingProfile}
+                >
+
+                  {savingProfile
+                    ? "Saving..."
+                    : "Save Changes"}
+
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => {
+
+                    setIsEditing(false);
+                    setNewUsername("");
+                    setProfileError("");
+
+                  }}
+                >
+                  Cancel
+                </button>
+
+              </div>
+
+            </form>
+
+          )}
+
+          {/* Account Information */}
+          <div className="profile-details-heading">
+
+            <h3>Account Information</h3>
+
+            <span>Personal details</span>
 
           </div>
 
-        </div>
+          <div className="profile-detail">
 
-        <div className="profile-detail">
+            <div className="detail-icon">
+              👤
+            </div>
 
-          <div className="detail-icon">
-            🛡️
-          </div>
+            <div>
 
-          <div>
+              <span>Username</span>
 
-            <span>Account Role</span>
+              <strong>{profile.username}</strong>
 
-            <strong>{profile.role}</strong>
-
-          </div>
-
-        </div>
-
-        <div className="profile-detail">
-
-          <div className="detail-icon">
-            🆔
-          </div>
-
-          <div>
-
-            <span>User ID</span>
-
-            <strong className="profile-user-id">
-              {profile.id}
-            </strong>
+            </div>
 
           </div>
 
-        </div>
+          <div className="profile-detail">
 
-        {/* My Order History */}
-        <div className="profile-order-history">
+            <div className="detail-icon">
+              🛡️
+            </div>
 
-          <div className="order-history-heading">
+            <div>
 
-            <h3>My Order History</h3>
+              <span>Account Role</span>
 
-            <span>
-              {ordersLoading
-                ? "Loading..."
-                : `${totalOrders} ${
-                    totalOrders === 1
-                      ? "Order"
-                      : "Orders"
-                  }`}
-            </span>
+              <strong>{profile.role}</strong>
+
+            </div>
 
           </div>
 
-          {ordersLoading ? (
+          <div className="profile-detail">
 
-            <p>Loading your orders...</p>
+            <div className="detail-icon">
+              🆔
+            </div>
 
-          ) : orders.length === 0 ? (
+            <div>
 
-            <p>You haven't placed any orders yet.</p>
+              <span>User ID</span>
 
-          ) : (
+              <strong className="profile-user-id">
+                {profile.id}
+              </strong>
 
-            orders.map((order) => (
+            </div>
 
-              <div
-                className="profile-order-card"
-                key={order.id}
-              >
+          </div>
 
-                <div className="profile-order-top">
+          {/* My Order History */}
+          <div className="profile-order-history">
 
-                  <div>
+            <div className="order-history-heading">
 
-                    <span>Order ID</span>
+              <h3>My Order History</h3>
 
-                    <strong>{order.id}</strong>
+              <span>
+                {ordersLoading
+                  ? "Loading..."
+                  : `${totalOrders} ${
+                      totalOrders === 1
+                        ? "Order"
+                        : "Orders"
+                    }`}
+              </span>
+
+            </div>
+
+            {ordersLoading ? (
+
+              <p>Loading your orders...</p>
+
+            ) : orders.length === 0 ? (
+
+              <p>You haven't placed any orders yet.</p>
+
+            ) : (
+
+              orders.map((order) => (
+
+                <div
+                  className="profile-order-card"
+                  key={order.id}
+                >
+
+                  <div className="profile-order-top">
+
+                    <div>
+
+                      <span>Order ID</span>
+
+                      <strong>{order.id}</strong>
+
+                    </div>
+
+                    <span
+                      className={`profile-order-status ${
+                        (
+                          order.orderStatus || "PENDING"
+                        ).toLowerCase()
+                      }`}
+                    >
+                      {order.orderStatus?.replaceAll(
+                        "_",
+                        " "
+                      )}
+                    </span>
 
                   </div>
 
-                  <span
-                    className={`profile-order-status ${
-                      (
-                        order.orderStatus || "PENDING"
-                      ).toLowerCase()
-                    }`}
-                  >
-                    {order.orderStatus?.replaceAll(
-                      "_",
-                      " "
-                    )}
-                  </span>
-
-                </div>
-
+  
 {/* Delivery Partner Assignment Notification */}
 {order.deliveryPartnerId && order.deliveryPartnerName && (
   <div
@@ -810,407 +818,565 @@ outForDeliveryOrderIds
     }}
   >
     <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
-      🚴 Delivery Partner Assigned!
+      {order.orderStatus === "DELIVERED"
+        ? "✅ Order Delivered!"
+        : order.orderStatus === "OUT_FOR_DELIVERY"
+        ? "🚴 Your Order Is On Its Way!"
+        : "🚴 Delivery Partner Assigned!"}
     </div>
 
     <div>
-      Your order has been assigned to{" "}
-      <strong>{order.deliveryPartnerName}</strong>.
+      {order.orderStatus === "DELIVERED" ? (
+        <>
+          Your order was successfully delivered by{" "}
+          <strong>{order.deliveryPartnerName}</strong>.
+        </>
+      ) : (
+        <>
+          Your order has been assigned to{" "}
+          <strong>{order.deliveryPartnerName}</strong>.
+        </>
+      )}
     </div>
 
     <small style={{ opacity: 0.75 }}>
-      Your delivery partner will deliver your order.
+      {order.orderStatus === "DELIVERED"
+        ? "Thank you for ordering with Crave & Co.!"
+        : order.orderStatus === "OUT_FOR_DELIVERY"
+        ? "Your delivery partner is bringing your order."
+        : "Your delivery partner will deliver your order."}
     </small>
   </div>
 )}
 
+<div className="profile-payment-details">
+  <p>
+    <strong>Payment Method:</strong>{" "}
+    {order.paymentMethod || "N/A"}
+  </p>
 
-                <div className="profile-order-items">
+  <p>
+    <strong>Payment Status:</strong>{" "}
+    {order.paymentStatus || "PENDING"}
+  </p>
+</div>
 
-                  {order.items?.map((item, index) => (
 
-                    <div key={index}>
 
-                      <span>
-                        {item.foodName} × {item.quantity}
-                      </span>
+                  <div className="profile-order-items">
 
-                      <span>
-                        ₹{item.price * item.quantity}
-                      </span>
+                    {order.items?.map((item, index) => (
 
-                    </div>
+                      <div key={index}>
 
-                  ))}
+                        <span>
+                          {item.foodName} × {item.quantity}
+                        </span>
 
-                </div>
+                        <span>
+                          ₹{item.price * item.quantity}
+                        </span>
 
-                {/* Order Tracking Timeline */}
-                <div className="order-tracking">
+                      </div>
 
-                  {order.orderStatus === "CANCELLED" ? (
+                    ))}
 
-                    <div className="tracking-cancelled">
-                      ❌ Order Cancelled
-                    </div>
+                  </div>
 
-                  ) : (
+                  {/* Order Tracking Timeline */}
+                  <div className="order-tracking">
 
-                    <div className="tracking-timeline">
+                    {order.orderStatus === "CANCELLED" ? (
 
-                      {orderStages.map((stage, index) => {
+                      <div className="tracking-cancelled">
+                        ❌ Order Cancelled
+                      </div>
 
-                        const currentIndex =
-                          getOrderStageIndex(
-                            order.orderStatus
-                          );
+                    ) : (
 
-                        return (
+                      <div className="tracking-timeline">
 
-                          <div
-                            key={stage}
-                            className={`tracking-step ${
-                              index < currentIndex
-                                ? "completed"
-                                : index === currentIndex
-                                ? "active"
-                                : ""
-                            }`}
-                          >
+                        {orderStages.map((stage, index) => {
 
-                            <div className="tracking-circle">
+                          const currentIndex =
+                            getOrderStageIndex(
+                              order.orderStatus
+                            );
 
-                              {index < currentIndex
-                                ? "✓"
-                                : index + 1}
+                          return (
+
+                            <div
+                              key={stage}
+                              className={`tracking-step ${
+                                index < currentIndex
+                                  ? "completed"
+                                  : index === currentIndex
+                                  ? "active"
+                                  : ""
+                              }`}
+                            >
+
+                              <div className="tracking-circle">
+
+                                {index < currentIndex
+                                  ? "✓"
+                                  : index + 1}
+
+                              </div>
+
+                              <span>
+                                {stage.replaceAll(
+                                  "_",
+                                  " "
+                                )}
+                              </span>
 
                             </div>
 
-                            <span>
-                              {stage.replaceAll(
-                                "_",
-                                " "
-                              )}
-                            </span>
+                          );
+                        })}
 
-                          </div>
-
-                        );
-                      })}
-
-                    </div>
-
-                  )}
-
-                </div>
-
-                {/* Live Delivery Tracking Map */}
-{order.orderStatus === "OUT_FOR_DELIVERY" && (
-  <DeliveryTrackingMap
-    location={deliveryLocations[order.id]}
-  />
-)}
-
-                <div className="profile-order-bottom">
-
-                  <div className="order-actions">
-
-                    <button
-                      type="button"
-                      className="view-order-btn"
-                      onClick={() =>
-                        setSelectedOrder(order)
-                      }
-                    >
-                      View Details
-                    </button>
-
-                    <button
-                      type="button"
-                      className="download-invoice-btn"
-                      onClick={() =>
-                        generateInvoice(order)
-                      }
-                    >
-                      Download Invoice
-                    </button>
-
-                    <button
-                      type="button"
-                      className="track-order-btn"
-                      onClick={() =>
-                        handleTrackOrder(order.id)
-                      }
-                      disabled={trackingLoading}
-                    >
-                      {trackingLoading
-                        ? "Refreshing..."
-                        : "Track Order"}
-                    </button>
-
-                    {[
-                      "PENDING",
-                      "CONFIRMED",
-                    ].includes(order.orderStatus) && (
-
-                      <button
-                        type="button"
-                        className="cancel-order-btn"
-                        onClick={() =>
-                          handleCancelOrder(order.id)
-                        }
-                      >
-                        Cancel Order
-                      </button>
+                      </div>
 
                     )}
 
                   </div>
 
-                  {trackingError && (
+                  {/* Live Delivery Tracking Map */}
+  {order.orderStatus === "OUT_FOR_DELIVERY" && (
+    <DeliveryTrackingMap
+      location={deliveryLocations[order.id]}
+    />
+  )}
 
-                    <p className="tracking-error">
-                      {trackingError}
-                    </p>
+                  <div className="profile-order-bottom">
 
-                  )}
+                    <div className="order-actions">
 
-                  <div className="order-footer-info">
+                      <button
+                        type="button"
+                        className="view-order-btn"
+                        onClick={() =>
+                          setSelectedOrder(order)
+                        }
+                      >
+                        View Details
+                      </button>
 
-                    <span>
-                      {order.orderDate
-                        ? new Date(
-                            order.orderDate
-                          ).toLocaleString()
-                        : "Date unavailable"}
-                    </span>
+                      <button
+                        type="button"
+                        className="download-invoice-btn"
+                        onClick={() =>
+                          generateInvoice(order)
+                        }
+                      >
+                        Download Invoice
+                      </button>
 
-                    <strong>
-                      ₹{order.totalAmount}
-                    </strong>
+                      <button
+                        type="button"
+                        className="track-order-btn"
+                        onClick={() =>
+                          handleTrackOrder(order.id)
+                        }
+                        disabled={trackingLoading}
+                      >
+                        {trackingLoading
+                          ? "Refreshing..."
+                          : "Track Order"}
+                      </button>
+
+                      {[
+                        "PENDING",
+                        "CONFIRMED",
+                      ].includes(order.orderStatus) && (
+
+                        <button
+                          type="button"
+                          className="cancel-order-btn"
+                          onClick={() =>
+                            handleCancelOrder(order.id)
+                          }
+                        >
+                          Cancel Order
+                        </button>
+
+                      )}
+
+                    </div>
+
+                    {trackingError && (
+
+                      <p className="tracking-error">
+                        {trackingError}
+                      </p>
+
+                    )}
+
+                    <div className="order-footer-info">
+
+                      <span>
+                        {order.orderDate
+                          ? new Date(
+                              order.orderDate
+                            ).toLocaleString()
+                          : "Date unavailable"}
+                      </span>
+
+                      <strong>
+                        ₹{order.totalAmount}
+                      </strong>
+
+                    </div>
 
                   </div>
 
                 </div>
 
-              </div>
+              ))
 
-            ))
+            )}
 
-          )}
+          </div>
 
-        </div>
+          <div className="profile-footer">
 
-        <div className="profile-footer">
+            <span className="profile-status-dot"></span>
 
-          <span className="profile-status-dot"></span>
-
-          Account information loaded successfully
-
-        </div>
-
-      </div>
-
-      {/* Order Details Popup */}
-      {selectedOrder && (
-
-        <div
-          className="order-modal-overlay"
-          onClick={() => setSelectedOrder(null)}
-        >
-
-          <div
-            className="order-modal"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="order-modal-title"
-            onClick={(event) =>
-              event.stopPropagation()
-            }
-          >
-
-            {/* Modal Header */}
-            <div className="order-modal-header">
-
-              <div>
-
-                <span>CRAVE & CO.</span>
-
-                <h2 id="order-modal-title">
-                  Order Details
-                </h2>
-
-              </div>
-
-              <button
-                type="button"
-                aria-label="Close order details"
-                onClick={() =>
-                  setSelectedOrder(null)
-                }
-              >
-                ×
-              </button>
-
-            </div>
-
-            {/* Order Information */}
-            <div className="order-modal-info">
-
-              <div>
-
-                <span>Order ID</span>
-
-                <strong>
-                  {selectedOrder.id}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Order Date</span>
-
-                <strong>
-                  {selectedOrder.orderDate
-                    ? new Date(
-                        selectedOrder.orderDate
-                      ).toLocaleString()
-                    : "Date unavailable"}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Customer</span>
-
-                <strong>
-                  {selectedOrder.customerName}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Mobile</span>
-
-                <strong>
-                  {selectedOrder.mobileNumber}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Delivery Address</span>
-
-                <strong>
-                  {selectedOrder.address}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Payment Method</span>
-
-                <strong>
-                  {selectedOrder.paymentMethod}
-                </strong>
-
-              </div>
-
-              <div>
-
-                <span>Order Status</span>
-
-                <strong>
-                  {selectedOrder.orderStatus?.replaceAll(
-                    "_",
-                    " "
-                  )}
-                </strong>
-
-              </div>
-
-              {selectedOrder.deliveryPartnerId && (
-  <div>
-    <span>Delivery Partner</span>
-
-    <strong>
-      🚴 {selectedOrder.deliveryPartnerName || "Assigned"}
-    </strong>
-  </div>
-)}
-
-            </div>
-
-            {/* Food Items */}
-            <div className="order-modal-food">
-
-              <h3>Items Ordered</h3>
-
-              {selectedOrder.items?.map(
-                (item, index) => (
-
-                  <div
-                    className="order-modal-item"
-                    key={index}
-                  >
-
-                    <div>
-
-                      <strong>
-                        {item.foodName}
-                      </strong>
-
-                      <span>
-                        ₹{item.price} × {item.quantity}
-                      </span>
-
-                    </div>
-
-                    <strong>
-                      ₹{item.price * item.quantity}
-                    </strong>
-
-                  </div>
-
-                )
-              )}
-
-            </div>
-
-            {/* Total Amount */}
-            <div className="order-modal-total">
-
-              <span>Total Amount</span>
-
-              <strong>
-                ₹{selectedOrder.totalAmount}
-              </strong>
-
-            </div>
-
-            <button
-              type="button"
-              className="order-modal-close"
-              onClick={() =>
-                setSelectedOrder(null)
-              }
-            >
-              Close
-            </button>
+            Account information loaded successfully
 
           </div>
 
         </div>
 
-      )}
+        {/* Order Details Popup */}
+        {selectedOrder && (
 
+          <div
+            className="order-modal-overlay"
+            onClick={() => setSelectedOrder(null)}
+          >
+
+            <div
+              className="order-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="order-modal-title"
+              onClick={(event) =>
+                event.stopPropagation()
+              }
+            >
+
+              {/* Modal Header */}
+              <div className="order-modal-header">
+
+                <div>
+
+                  <span>CRAVE & CO.</span>
+
+                  <h2 id="order-modal-title">
+                    Order Details
+                  </h2>
+
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Close order details"
+                  onClick={() =>
+                    setSelectedOrder(null)
+                  }
+                >
+                  ×
+                </button>
+
+              </div>
+
+              {/* Order Information */}
+              <div className="order-modal-info">
+
+                <div>
+
+                  <span>Order ID</span>
+
+                  <strong>
+                    {selectedOrder.id}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Order Date</span>
+
+                  <strong>
+                    {selectedOrder.orderDate
+                      ? new Date(
+                          selectedOrder.orderDate
+                        ).toLocaleString()
+                      : "Date unavailable"}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Customer</span>
+
+                  <strong>
+                    {selectedOrder.customerName}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Mobile</span>
+
+                  <strong>
+                    {selectedOrder.mobileNumber}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Delivery Address</span>
+
+                  <strong>
+                    {selectedOrder.address}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Payment Method</span>
+
+                  <strong>
+                    {selectedOrder.paymentMethod || "N/A"}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Payment Status</span>
+
+                  <strong>
+                    {selectedOrder.paymentStatus || "PENDING"}
+                  </strong>
+
+                </div>
+
+                <div>
+
+                  <span>Order Status</span>
+
+                  <strong>
+                    {selectedOrder.orderStatus?.replaceAll(
+                      "_",
+                      " "
+                    )}
+                  </strong>
+
+                </div>
+
+                {selectedOrder.deliveryPartnerId && (
+    <div>
+      <span>Delivery Partner</span>
+
+      <strong>
+        🚴 {selectedOrder.deliveryPartnerName || "Assigned"}
+      </strong>
     </div>
-  );
-}
+    
+  )}
 
-export default MyProfile;
+
+
+
+
+              </div>
+
+
+              {/* Food Items */}
+              <div className="order-modal-food">
+
+                <h3>Items Ordered</h3>
+
+                {selectedOrder.items?.map(
+                  (item, index) => (
+
+                    <div
+                      className="order-modal-item"
+                      key={index}
+                    >
+
+                      <div>
+
+                        <strong>
+                          {item.foodName}
+                        </strong>
+
+                        <span>
+                          ₹{item.price} × {item.quantity}
+                        </span>
+
+                      </div>
+
+                      <strong>
+                        ₹{item.price * item.quantity}
+                      </strong>
+
+                    </div>
+
+                  )
+                )}
+
+              </div>
+
+              {/* Total Amount */}
+              <div className="order-modal-total">
+
+                <span>Total Amount</span>
+
+                <strong>
+                  ₹{selectedOrder.totalAmount}
+                </strong>
+
+              </div>
+
+              <button
+                type="button"
+                className="order-modal-close"
+                onClick={() =>
+                  setSelectedOrder(null)
+                }
+              >
+                Close
+              </button>
+
+            </div>
+
+          </div>
+
+        )}
+
+        {/* Separate Track Order Popup */}
+        {trackingOrder && (
+          <div
+            className="order-modal-overlay"
+            onClick={() => setTrackingOrder(null)}
+          >
+            <div
+              className="order-modal"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="tracking-modal-title"
+              onClick={(event) => event.stopPropagation()}
+            >
+              <div className="order-modal-header">
+                <div>
+                  <span>CRAVE & CO.</span>
+                  <h2 id="tracking-modal-title">Track Your Order</h2>
+                </div>
+
+                <button
+                  type="button"
+                  aria-label="Close tracking"
+                  onClick={() => setTrackingOrder(null)}
+                >
+                  ×
+                </button>
+              </div>
+
+              <div className="order-modal-info">
+                <div>
+                  <span>Order ID</span>
+                  <strong>{trackingOrder.id}</strong>
+                </div>
+
+                <div>
+                  <span>Current Status</span>
+                  <strong>
+                    {trackingOrder.orderStatus?.replaceAll("_", " ")}
+                  </strong>
+                </div>
+
+                <div>
+                  <span>Payment Status</span>
+                  <strong>
+                    {trackingOrder.paymentStatus || "PENDING"}
+                  </strong>
+                </div>
+
+                {trackingOrder.deliveryPartnerName && (
+                  <div>
+                    <span>Delivery Partner</span>
+                    <strong>🚴 {trackingOrder.deliveryPartnerName}</strong>
+                  </div>
+                )}
+              </div>
+
+              <div className="order-modal-tracking">
+                <h3>Order Progress</h3>
+
+                {trackingOrder.orderStatus === "CANCELLED" ? (
+                  <p>❌ This order has been cancelled.</p>
+                ) : (
+                  <div className="tracking-timeline">
+                    {orderStages.map((stage, index) => {
+                      const currentIndex = getOrderStageIndex(
+                        trackingOrder.orderStatus
+                      );
+
+                      return (
+                        <div
+                          key={stage}
+                          className={`tracking-step ${
+                            index < currentIndex
+                              ? "completed"
+                              : index === currentIndex
+                              ? "active"
+                              : ""
+                          }`}
+                        >
+                          <div className="tracking-circle">
+                            {index < currentIndex ? "✓" : index + 1}
+                          </div>
+
+                          <span>{stage.replaceAll("_", " ")}</span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                )}
+
+                {trackingOrder.orderStatus === "OUT_FOR_DELIVERY" && (
+                  <DeliveryTrackingMap
+                    location={deliveryLocations[trackingOrder.id]}
+                  />
+                )}
+
+                {trackingOrder.orderStatus === "DELIVERED" && (
+                  <p>✅ Your order has been delivered successfully!</p>
+                )}
+              </div>
+
+              <button
+                type="button"
+                className="order-modal-close"
+                onClick={() => setTrackingOrder(null)}
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        )}
+
+      </div>
+    );
+  }
+
+  export default MyProfile;

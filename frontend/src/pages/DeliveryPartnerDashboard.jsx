@@ -172,6 +172,48 @@ function DeliveryPartnerDashboard() {
     }
   };
 
+  // Mark Cash on Delivery order as paid
+  const handleMarkAsPaid = async (orderId) => {
+    const confirmed = window.confirm(
+      "Have you collected the cash from the customer? Confirm this payment as PAID."
+    );
+
+    if (!confirmed) {
+      return;
+    }
+
+    try {
+      setUpdatingOrder((previous) => ({
+        ...previous,
+        [orderId]: true,
+      }));
+
+      const response = await api.put(
+        `/orders/${orderId}/mark-paid`
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId ? response.data : order
+        )
+      );
+
+      alert("Payment successfully marked as PAID!");
+    } catch (error) {
+      console.error("Failed to mark payment as paid:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Unable to update payment status."
+      );
+    } finally {
+      setUpdatingOrder((previous) => ({
+        ...previous,
+        [orderId]: false,
+      }));
+    }
+  };
+
   if (loading) {
     return (
       <div className="delivery-dashboard">
@@ -247,8 +289,13 @@ function DeliveryPartnerDashboard() {
                 </p>
 
                 <p>
-                  <strong>Payment:</strong>{" "}
-                  {order.paymentMethod}
+                  <strong>Payment Method:</strong>{" "}
+                  {order.paymentMethod || "N/A"}
+                </p>
+
+                <p>
+                  <strong>Payment Status:</strong>{" "}
+                  {order.paymentStatus || "PENDING"}
                 </p>
 
                 <p>
@@ -328,6 +375,30 @@ function DeliveryPartnerDashboard() {
 
                 {order.orderStatus === "DELIVERED" && (
                   <p>Order successfully delivered!</p>
+                )}
+
+                {/* Mark COD payment as paid */}
+                {order.paymentMethod === "COD" &&
+                  order.paymentStatus !== "PAID" &&
+                  ["OUT_FOR_DELIVERY", "DELIVERED"].includes(
+                    order.orderStatus
+                  ) && (
+                    <button
+                      disabled={updatingOrder[order.id]}
+                      onClick={() =>
+                        handleMarkAsPaid(order.id)
+                      }
+                    >
+                      {updatingOrder[order.id]
+                        ? "Updating Payment..."
+                        : "Mark as Paid"}
+                    </button>
+                  )}
+
+                {order.paymentStatus === "PAID" && (
+                  <p>
+                    <strong>Payment:</strong> Paid successfully
+                  </p>
                 )}
 
               </div>

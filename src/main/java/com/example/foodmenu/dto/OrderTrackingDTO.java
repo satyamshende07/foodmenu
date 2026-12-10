@@ -29,6 +29,9 @@ public class OrderTrackingDTO {
 
     private boolean deliveryPartnerAssigned;
 
+    // Payment information
+    private String paymentStatus;
+
     // Preserve the existing four-argument constructor
     public OrderTrackingDTO(
             String orderId,

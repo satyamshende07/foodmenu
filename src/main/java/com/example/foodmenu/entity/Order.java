@@ -36,6 +36,8 @@ public class Order {
 
     private String paymentMethod;
 
+    private String paymentStatus = "PENDING";
+
     private List<OrderItem> items;
 
     private double totalAmount;

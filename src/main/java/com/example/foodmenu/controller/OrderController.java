@@ -73,6 +73,18 @@ public class OrderController {
         );
     }
 
+    // Mark COD order as paid (Delivery Partner)
+    @PutMapping("/{id}/mark-paid")
+    public Order markOrderAsPaid(
+            @PathVariable String id,
+            Authentication authentication) {
+
+        return orderService.markOrderAsPaid(
+                id,
+                authentication.getName()
+        );
+    }
+
     // Track a specific order
     @GetMapping("/{id}/track")
     public OrderTrackingDTO trackOrder(
