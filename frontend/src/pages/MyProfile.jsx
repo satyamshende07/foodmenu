@@ -1,6 +1,7 @@
 
 import { useEffect, useState } from "react";
 import { Client } from "@stomp/stompjs";
+import DeliveryTrackingMap from "../components/DeliveryTrackingMap";
 
 import {
   getUserProfile,
@@ -29,6 +30,7 @@ function MyProfile() {
   const [ordersLoading, setOrdersLoading] = useState(true);
 
   const [selectedOrder, setSelectedOrder] = useState(null);
+  const [deliveryLocations, setDeliveryLocations] = useState({});
 
   // Order Tracking
   const [trackingLoading, setTrackingLoading] = useState(false);
@@ -95,6 +97,14 @@ function MyProfile() {
     .map((order) => order.id)
     .filter(Boolean)
     .join(",");
+
+    const outForDeliveryOrderIds = orders
+  .filter(
+    (order) => order.orderStatus === "OUT_FOR_DELIVERY"
+  )
+  .map((order) => order.id)
+  .filter(Boolean)
+  .join(",");
 
   // Real-time order tracking using WebSocket
   useEffect(() => {
@@ -194,6 +204,48 @@ function MyProfile() {
           subscriptions.push(subscription);
 
         });
+
+// Subscribe to live delivery location updates
+outForDeliveryOrderIds
+  .split(",")
+  .filter(Boolean)
+  .forEach((orderId) => {
+
+    const locationSubscription = client.subscribe(
+      `/topic/orders/${orderId}/location`,
+      (message) => {
+        try {
+          const locationUpdate = JSON.parse(message.body);
+
+          console.log(
+            "Live delivery location:",
+            locationUpdate
+          );
+
+          if (
+            !Number.isFinite(locationUpdate.latitude) ||
+            !Number.isFinite(locationUpdate.longitude)
+          ) {
+            return;
+          }
+
+          setDeliveryLocations((previousLocations) => ({
+            ...previousLocations,
+            [orderId]: locationUpdate,
+          }));
+
+        } catch (error) {
+          console.error(
+            "Unable to process delivery location:",
+            error
+          );
+        }
+      }
+    );
+
+    subscriptions.push(locationSubscription);
+  });
+
       },
 
       onStompError: (frame) => {
@@ -226,7 +278,7 @@ function MyProfile() {
       client.deactivate();
     };
 
-  }, [activeOrderIds]);
+  }, [activeOrderIds, outForDeliveryOrderIds]);
 
   // Close popup with Escape key
   useEffect(() => {
@@ -851,6 +903,13 @@ function MyProfile() {
                   )}
 
                 </div>
+
+                {/* Live Delivery Tracking Map */}
+{order.orderStatus === "OUT_FOR_DELIVERY" && (
+  <DeliveryTrackingMap
+    location={deliveryLocations[order.id]}
+  />
+)}
 
                 <div className="profile-order-bottom">
 

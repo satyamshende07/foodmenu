@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import api from "../services/api";
 import "./DeliveryPartnerDashboard.css";
 
@@ -8,6 +8,10 @@ function DeliveryPartnerDashboard() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [updatingOrder, setUpdatingOrder] = useState({});
+  const [trackingOrders, setTrackingOrders] = useState({});
+
+  // Stores browser GPS watch IDs for each order
+  const watchIds = useRef({});
 
   // Fetch orders assigned to the logged-in delivery partner
   const fetchAssignedOrders = async () => {
@@ -34,7 +38,96 @@ function DeliveryPartnerDashboard() {
 
   useEffect(() => {
     fetchAssignedOrders();
+
+    // Stop all GPS watches when dashboard is unmounted
+    return () => {
+      Object.values(watchIds.current).forEach((watchId) => {
+        navigator.geolocation.clearWatch(watchId);
+      });
+    };
   }, []);
+
+  // Start live GPS tracking for an order
+  const startTracking = (orderId) => {
+    if (!navigator.geolocation) {
+      alert("Geolocation is not supported by your browser.");
+      return;
+    }
+
+    if (watchIds.current[orderId] !== undefined) {
+      return;
+    }
+
+    setTrackingOrders((previous) => ({
+      ...previous,
+      [orderId]: true,
+    }));
+
+    const watchId = navigator.geolocation.watchPosition(
+      async (position) => {
+        const latitude = position.coords.latitude;
+        const longitude = position.coords.longitude;
+
+        console.log("Current GPS location:", {
+          latitude,
+          longitude,
+        });
+
+        try {
+          await api.post(
+            `/api/delivery/orders/${orderId}/location`,
+            {
+              orderId,
+              latitude,
+              longitude,
+            }
+          );
+
+          console.log("Location sent successfully!");
+        } catch (error) {
+          console.error(
+            "Failed to send delivery location:",
+            error
+          );
+        }
+      },
+
+      (error) => {
+        console.error("GPS error:", error);
+
+        alert(
+          "Unable to access your location. Please allow location permission."
+        );
+
+        stopTracking(orderId);
+      },
+
+      {
+        enableHighAccuracy: true,
+        maximumAge: 5000,
+        timeout: 15000,
+      }
+    );
+
+    watchIds.current[orderId] = watchId;
+  };
+
+  // Stop GPS tracking for an order
+  const stopTracking = (orderId) => {
+    const watchId = watchIds.current[orderId];
+
+    if (watchId !== undefined) {
+      navigator.geolocation.clearWatch(watchId);
+      delete watchIds.current[orderId];
+    }
+
+    setTrackingOrders((previous) => ({
+      ...previous,
+      [orderId]: false,
+    }));
+
+    console.log("GPS tracking stopped for order:", orderId);
+  };
 
   // Update delivery status
   const handleDeliveryStatus = async (orderId, newStatus) => {
@@ -53,6 +146,11 @@ function DeliveryPartnerDashboard() {
           order.id === orderId ? response.data : order
         )
       );
+
+      // Stop tracking after successful delivery
+      if (newStatus === "DELIVERED") {
+        stopTracking(orderId);
+      }
 
       alert(
         newStatus === "DELIVERED"
@@ -182,19 +280,50 @@ function DeliveryPartnerDashboard() {
                 )}
 
                 {order.orderStatus === "OUT_FOR_DELIVERY" && (
-                  <button
-                    disabled={updatingOrder[order.id]}
-                    onClick={() =>
-                      handleDeliveryStatus(
-                        order.id,
-                        "DELIVERED"
-                      )
-                    }
-                  >
-                    {updatingOrder[order.id]
-                      ? "Updating..."
-                      : "Mark as Delivered"}
-                  </button>
+                  <>
+                    <div className="tracking-controls">
+
+                      {!trackingOrders[order.id] ? (
+                        <button
+                          onClick={() =>
+                            startTracking(order.id)
+                          }
+                        >
+                          Start Live Tracking
+                        </button>
+                      ) : (
+                        <button
+                          onClick={() =>
+                            stopTracking(order.id)
+                          }
+                        >
+                          Stop Live Tracking
+                        </button>
+                      )}
+
+                      <p>
+                        Tracking Status:{" "}
+                        {trackingOrders[order.id]
+                          ? "GPS tracking active"
+                          : "Not tracking"}
+                      </p>
+
+                    </div>
+
+                    <button
+                      disabled={updatingOrder[order.id]}
+                      onClick={() =>
+                        handleDeliveryStatus(
+                          order.id,
+                          "DELIVERED"
+                        )
+                      }
+                    >
+                      {updatingOrder[order.id]
+                        ? "Updating..."
+                        : "Mark as Delivered"}
+                    </button>
+                  </>
                 )}
 
                 {order.orderStatus === "DELIVERED" && (
