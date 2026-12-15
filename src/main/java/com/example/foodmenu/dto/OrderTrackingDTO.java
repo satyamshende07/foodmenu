@@ -5,6 +5,8 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import com.example.foodmenu.entity.OrderStatusHistory;
+import java.util.List;
 
 import java.time.LocalDateTime;
 
@@ -31,6 +33,9 @@ public class OrderTrackingDTO {
 
     // Payment information
     private String paymentStatus;
+
+    // Order status timeline
+    private List<OrderStatusHistory> statusHistory;
 
     // Preserve the existing four-argument constructor
     public OrderTrackingDTO(

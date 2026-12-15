@@ -55,6 +55,44 @@
     const getOrderStageIndex = (status) => {
       return orderStages.indexOf(status);
     };
+    // Get the timestamp for a particular order status
+const getStageTimestamp = (order, status) => {
+  const history = order.statusHistory || [];
+
+  const historyEntry = history.find(
+    (entry) => entry.status === status
+  );
+
+  // Fallback for older orders without status history
+  if (!historyEntry && status === "PENDING") {
+    return order.orderDate;
+  }
+
+  return historyEntry?.updatedAt || null;
+};
+
+
+const formatStageTime = (timestamp) => {
+  if (!timestamp) {
+    return null;
+  }
+
+  const utcTimestamp =
+    typeof timestamp === "string" &&
+    !timestamp.endsWith("Z") &&
+    !timestamp.includes("+")
+      ? `${timestamp}Z`
+      : timestamp;
+
+  return new Date(utcTimestamp).toLocaleString("en-IN", {
+    timeZone: "Asia/Kolkata",
+    day: "2-digit",
+    month: "short",
+    hour: "2-digit",
+    minute: "2-digit",
+    hour12: true,
+  }).replace(",", " ·");
+};
 
     // Fetch profile and orders
     useEffect(() => {
@@ -1045,13 +1083,24 @@ const handleTrackOrder = async (orderId) => {
 
                               </div>
 
-                              <span>
-                                {stage.replaceAll(
-                                  "_",
-                                  " "
-                                )}
-                              </span>
+                              <div className="tracking-step-info">
+  <span>
+    {stage === "PENDING"
+      ? "Order Placed"
+      : stage === "CONFIRMED"
+      ? "Order Confirmed"
+      : stage.replaceAll("_", " ")}
+  </span>
 
+  {index <= currentIndex &&
+    getStageTimestamp(order, stage) && (
+      <small>
+        {formatStageTime(
+          getStageTimestamp(order, stage)
+        )}
+      </small>
+    )}
+</div>
                             </div>
 
                           );
@@ -1467,7 +1516,24 @@ const handleTrackOrder = async (orderId) => {
                             {index < currentIndex ? "✓" : index + 1}
                           </div>
 
-                          <span>{stage.replaceAll("_", " ")}</span>
+                          <div className="tracking-step-info">
+  <span>
+    {stage === "PENDING"
+      ? "Order Placed"
+      : stage === "CONFIRMED"
+      ? "Order Confirmed"
+      : stage.replaceAll("_", " ")}
+  </span>
+
+  {index <= currentIndex &&
+    getStageTimestamp(trackingOrder, stage) && (
+      <small>
+        {formatStageTime(
+          getStageTimestamp(trackingOrder, stage)
+        )}
+      </small>
+    )}
+</div>
                         </div>
                       );
                     })}

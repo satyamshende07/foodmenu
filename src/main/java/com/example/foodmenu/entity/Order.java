@@ -11,6 +11,7 @@ import org.springframework.data.mongodb.core.mapping.Document;
 
 import java.time.LocalDateTime;
 import java.util.List;
+import java.util.ArrayList;
 
 @Document(collection = "orders")
 @Getter
@@ -43,6 +44,8 @@ public class Order {
     private double totalAmount;
 
     private String orderStatus;
+
+    private List<OrderStatusHistory> statusHistory = new ArrayList<>();
 
     private LocalDateTime orderDate;
 

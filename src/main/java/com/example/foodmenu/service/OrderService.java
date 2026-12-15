@@ -6,6 +6,8 @@ import com.example.foodmenu.entity.Order;
 import com.example.foodmenu.entity.User;
 import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.UserRepository;
+import com.example.foodmenu.entity.OrderStatusHistory;
+import java.util.ArrayList;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
@@ -47,6 +49,12 @@ public class OrderService {
 
         order.setUserId(user.getId());
         order.setOrderStatus("PENDING");
+
+        order.setStatusHistory(new ArrayList<>());
+        order.getStatusHistory().add(
+                new OrderStatusHistory("PENDING", LocalDateTime.now())
+        );
+
         order.setPaymentStatus("PENDING");
         order.setOrderDate(LocalDateTime.now());
         order.setFeedbackEmailSent(false);
@@ -155,7 +163,7 @@ public class OrderService {
             );
         }
 
-        order.setOrderStatus("CANCELLED");
+        recordStatusChange(order, "CANCELLED");
 
         Order savedOrder = orderRepository.save(order);
 
@@ -191,7 +199,7 @@ public class OrderService {
                         "Order not found"
                 ));
 
-        order.setOrderStatus(status);
+        recordStatusChange(order, status);
 
         // Save updated order
         Order savedOrder = orderRepository.save(order);
@@ -389,7 +397,7 @@ public class OrderService {
             );
         }
 
-        order.setOrderStatus(status);
+        recordStatusChange(order, status);
 
         // Save updated order
         Order savedOrder = orderRepository.save(order);
@@ -477,6 +485,20 @@ public class OrderService {
         return savedOrder;
     }
 
+    // Record order status changes with timestamps
+    private void recordStatusChange(Order order, String status) {
+
+        if (order.getStatusHistory() == null) {
+            order.setStatusHistory(new ArrayList<>());
+        }
+
+        order.setOrderStatus(status);
+
+        order.getStatusHistory().add(
+                new OrderStatusHistory(status, LocalDateTime.now())
+        );
+    }
+
     // Create tracking DTO containing order and delivery partner information
     private OrderTrackingDTO createTrackingDTO(Order order) {
 
@@ -488,7 +510,8 @@ public class OrderService {
                 order.getDeliveryPartnerId(),
                 order.getDeliveryPartnerName(),
                 order.getDeliveryPartnerId() != null,
-                order.getPaymentStatus()
+                order.getPaymentStatus(),
+                order.getStatusHistory()
         );
     }
 

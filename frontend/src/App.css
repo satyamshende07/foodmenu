@@ -7715,3 +7715,104 @@ footer p {
 .admin-search-input::placeholder {
     color: #aaa09a;
 }
+
+
+/* Improved Order Tracking Timeline */
+.order-tracking {
+  padding: 22px 16px;
+  overflow-x: auto;
+}
+
+.tracking-timeline {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  min-width: 0;
+}
+
+.tracking-step {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.tracking-circle {
+  width: 36px;
+  height: 36px;
+  min-width: 36px;
+  font-size: 13px;
+  margin-bottom: 2px;
+}
+
+.tracking-step-info {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 9px;
+  width: 100%;
+  min-width: 0;
+}
+
+.tracking-step-info span {
+  display: block;
+  min-height: 34px;
+  font-size: 12px;
+  line-height: 1.5;
+  text-align: center;
+  overflow-wrap: normal;
+}
+
+.tracking-step-info small {
+  display: block;
+  color: #d6c5a5;
+  font-size: 10px;
+  line-height: 1.6;
+  text-align: center;
+  overflow-wrap: normal;
+  white-space: normal;
+}
+
+.tracking-step.completed .tracking-step-info small,
+.tracking-step.active .tracking-step-info small {
+  color: #e5bd4f;
+}
+
+@media (max-width: 600px) {
+  .order-tracking {
+    padding: 18px 10px;
+  }
+
+  .tracking-timeline {
+    gap: 5px;
+  }
+
+  .tracking-step {
+    font-size: 10px;
+    gap: 10px;
+  }
+
+  .tracking-circle {
+    width: 30px;
+    height: 30px;
+    min-width: 30px;
+    font-size: 11px;
+  }
+
+  .tracking-step-info span {
+    font-size: 10px;
+    min-height: 32px;
+  }
+
+  .tracking-step-info small {
+    font-size: 9px;
+    white-space: nowrap;
+    font-size: 9px;
+  }
+}
