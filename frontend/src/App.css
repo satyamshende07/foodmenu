@@ -7018,3 +7018,96 @@ footer p {
 
 
 
+/* Change Password Section */
+
+.change-password-section {
+  margin-top: 24px;
+  padding: 22px;
+  border: 1px solid rgba(184, 148, 72, 0.42);
+  border-radius: 14px;
+  background: linear-gradient(
+    145deg,
+    rgba(184, 148, 72, 0.08),
+    rgba(28, 24, 21, 0.96)
+  );
+  animation: passwordSectionIn 180ms ease-out;
+}
+
+.change-password-section .profile-details-heading {
+  margin-bottom: 18px;
+}
+
+.change-password-form {
+  display: grid;
+  gap: 11px;
+  max-width: 480px;
+}
+
+.change-password-form label {
+  color: #f2e7d2;
+  font-weight: 600;
+  margin-top: 4px;
+}
+
+.change-password-form input {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 11px 13px;
+  color: #fff;
+  background: #28221e;
+  border: 1px solid rgba(184, 148, 72, 0.5);
+  border-radius: 8px;
+  outline: none;
+  transition: border-color 160ms ease, box-shadow 160ms ease;
+}
+
+.change-password-form input::placeholder {
+  color: #a99d8d;
+}
+
+.change-password-form input:focus {
+  border-color: #d6aa55;
+  box-shadow: 0 0 0 3px rgba(214, 170, 85, 0.16);
+}
+
+.change-password-form button {
+  margin-top: 8px;
+  padding: 11px 16px;
+  color: #17120d;
+  background: linear-gradient(135deg, #e0b65e, #b88937);
+  border: 1px solid #e0b65e;
+  border-radius: 8px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: transform 160ms ease, filter 160ms ease;
+}
+
+.change-password-form button:hover:not(:disabled) {
+  filter: brightness(1.08);
+  transform: translateY(-1px);
+}
+
+.change-password-form button:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+@keyframes passwordSectionIn {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@media (max-width: 600px) {
+  .change-password-section {
+    padding: 16px;
+  }
+}
+
+
+

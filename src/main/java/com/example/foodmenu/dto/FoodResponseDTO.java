@@ -17,4 +17,6 @@ public class FoodResponseDTO {
     private String category;
 
     private String foodType;
+
+    private Integer preparationTime;
 }

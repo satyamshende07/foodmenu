@@ -28,4 +28,8 @@ public class Food {
     private String category;
 
     private String foodType;
+
+    @Positive
+    private Integer preparationTime;
+
 }

@@ -44,6 +44,14 @@
     const [profileError, setProfileError] = useState("");
     const [savingProfile, setSavingProfile] = useState(false);
 
+    // Change Password states
+    const [currentPassword, setCurrentPassword] = useState("");
+    const [newPassword, setNewPassword] = useState("");
+    const [confirmPassword, setConfirmPassword] = useState("");
+    const [passwordMessage, setPasswordMessage] = useState("");
+    const [passwordError, setPasswordError] = useState("");
+    const [changingPassword, setChangingPassword] = useState(false);
+
     const getOrderStageIndex = (status) => {
       return orderStages.indexOf(status);
     };
@@ -468,6 +476,51 @@ const handleTrackOrder = async (orderId) => {
       }
     };
 
+    // Change password
+    const handleChangePassword = async (event) => {
+      event.preventDefault();
+
+      setPasswordMessage("");
+      setPasswordError("");
+
+      if (newPassword.length < 8) {
+        setPasswordError("New password must contain at least 8 characters.");
+        return;
+      }
+
+      if (newPassword !== confirmPassword) {
+        setPasswordError("New password and confirmation do not match.");
+        return;
+      }
+
+      try {
+        setChangingPassword(true);
+
+        const response = await api.put("/auth/change-password", {
+          currentPassword,
+          newPassword,
+          confirmPassword,
+        });
+
+        setPasswordMessage(
+          response.data || "Password changed successfully!"
+        );
+
+        setCurrentPassword("");
+        setNewPassword("");
+        setConfirmPassword("");
+      } catch (error) {
+        console.error("Password change failed:", error);
+
+        setPasswordError(
+          error.response?.data?.message ||
+          "Unable to change password. Please check your current password and try again."
+        );
+      } finally {
+        setChangingPassword(false);
+      }
+    };
+
     // Loading state
     if (loading) {
 
@@ -682,6 +735,74 @@ const handleTrackOrder = async (orderId) => {
             </form>
 
           )}
+
+          
+{/* Change Password - visible only in Edit Profile mode */}
+{isEditing && (
+  <section className="change-password-section">
+    <div className="profile-details-heading">
+      <h3>Change Password</h3>
+      <span>Keep your account secure</span>
+    </div>
+
+    <form
+      className="change-password-form"
+      onSubmit={handleChangePassword}
+    >
+      <label htmlFor="currentPassword">Current Password</label>
+      <input
+        id="currentPassword"
+        type="password"
+        autoComplete="current-password"
+        value={currentPassword}
+        onChange={(event) => setCurrentPassword(event.target.value)}
+        placeholder="Enter your current password"
+        required
+      />
+
+      <label htmlFor="newPassword">New Password</label>
+      <input
+        id="newPassword"
+        type="password"
+        autoComplete="new-password"
+        value={newPassword}
+        onChange={(event) => setNewPassword(event.target.value)}
+        placeholder="Enter your new password (minimum 8 characters)"
+        minLength={8}
+        required
+      />
+
+      <label htmlFor="confirmPassword">Confirm New Password</label>
+      <input
+        id="confirmPassword"
+        type="password"
+        autoComplete="new-password"
+        value={confirmPassword}
+        onChange={(event) => setConfirmPassword(event.target.value)}
+        placeholder="Re-enter your new password"
+        minLength={8}
+        required
+      />
+
+      {passwordError && (
+        <p className="profile-edit-error" role="alert">
+          {passwordError}
+        </p>
+      )}
+
+      {passwordMessage && (
+        <p className="profile-success-message" role="status">
+          {passwordMessage}
+        </p>
+      )}
+
+      <button type="submit" disabled={changingPassword}>
+        {changingPassword ? "Changing Password..." : "Change Password"}
+      </button>
+    </form>
+  </section>
+)}
+
 
           {/* Account Information */}
           <div className="profile-details-heading">

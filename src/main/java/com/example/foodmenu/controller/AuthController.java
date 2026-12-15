@@ -14,6 +14,7 @@ import com.example.foodmenu.dto.UpdateUsernameResponseDTO;
 import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import com.example.foodmenu.dto.ChangePasswordRequestDTO;
 
 
 @RestController
@@ -56,6 +57,19 @@ public class AuthController {
                 );
 
         return ResponseEntity.ok(response);
+    }
+
+    @PutMapping("/change-password")
+    public ResponseEntity<String> changePassword(
+            Authentication authentication,
+            @RequestBody ChangePasswordRequestDTO request) {
+
+        authService.changePassword(
+                authentication.getName(),
+                request
+        );
+
+        return ResponseEntity.ok("Password changed successfully");
     }
 
 }

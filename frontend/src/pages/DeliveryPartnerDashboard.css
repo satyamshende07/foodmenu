@@ -159,3 +159,44 @@
     margin-top: 8px;
   }
 }
+
+/* Delivery partner order action buttons */
+.delivery-orders .admin-card > button {
+    margin: 8px 10px 8px 0;
+    padding: 12px 22px;
+    border-radius: 10px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: all 0.3s ease;
+}
+
+/* Button hover effect */
+.delivery-orders .admin-card > button:hover {
+    transform: translateY(-2px);
+    filter: brightness(1.15);
+}
+
+/* Disabled button */
+.delivery-orders .admin-card > button:disabled {
+    opacity: 0.6;
+    cursor: not-allowed;
+    transform: none;
+}
+
+/* GPS tracking section */
+.tracking-controls {
+    margin: 15px 0;
+}
+
+.tracking-controls p {
+    margin-top: 10px;
+    font-size: 15px;
+}
+
+/* Responsive button spacing */
+@media (max-width: 600px) {
+    .delivery-orders .admin-card > button {
+        margin: 6px 6px 6px 0;
+        padding: 10px 14px;
+    }
+}

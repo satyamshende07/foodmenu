@@ -17,6 +17,7 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.example.foodmenu.dto.ChangePasswordRequestDTO;
 
 import java.util.List;
 import java.util.stream.Collectors;
@@ -184,6 +185,75 @@ public class AuthService {
         );
 
         return new UpdateUsernameResponseDTO(profile, newToken);
+    }
+
+    public void changePassword(
+            String username,
+            ChangePasswordRequestDTO request) {
+
+        // Validate input
+        if (request.getCurrentPassword() == null ||
+                request.getNewPassword() == null ||
+                request.getConfirmPassword() == null ||
+                request.getCurrentPassword().isBlank() ||
+                request.getNewPassword().isBlank() ||
+                request.getConfirmPassword().isBlank()) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "All password fields are required"
+            );
+        }
+
+        // Check new password length
+        if (request.getNewPassword().length() < 8) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password must contain at least 8 characters"
+            );
+        }
+
+        // Check whether new password and confirmation match
+        if (!request.getNewPassword().equals(request.getConfirmPassword())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password and confirmation do not match"
+            );
+        }
+
+        // Find logged-in user
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        // Verify current password
+        if (!passwordEncoder.matches(
+                request.getCurrentPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Current password is incorrect"
+            );
+        }
+
+        // Prevent reusing the same password
+        if (passwordEncoder.matches(
+                request.getNewPassword(),
+                user.getPassword())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "New password must be different from current password"
+            );
+        }
+
+        // Encode and save new password
+        user.setPassword(passwordEncoder.encode(request.getNewPassword()));
+
+        userRepository.save(user);
     }
 
     // Create Delivery Partner (Admin)

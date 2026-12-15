@@ -30,6 +30,18 @@ const formatReservationTime = (time) => {
 function AdminDashboard() {
   const [users, setUsers] = useState([]);
   const [foods, setFoods] = useState([]);
+  // Food Management States
+const [showFoodForm, setShowFoodForm] = useState(false);
+const [editingFoodId, setEditingFoodId] = useState(null);
+const [savingFood, setSavingFood] = useState(false);
+
+const [foodData, setFoodData] = useState({
+  name: "",
+  price: "",
+  category: "",
+  foodType: "",
+  preparationTime: ""
+});
   const [orders, setOrders] = useState([]);
   const [feedback, setFeedback] = useState([]);
   const [complaints, setComplaints] = useState([]);
@@ -59,46 +71,124 @@ function AdminDashboard() {
   const [suggestedDate, setSuggestedDate] = useState("");
   const [suggestedTime, setSuggestedTime] = useState("");
 
-  // Fetch all dashboard data
-  useEffect(() => {
-    const fetchAdminData = async () => {
-      try {
-        const [
-          usersResponse,
-          foodsResponse,
-          ordersResponse,
-          feedbackResponse,
-          complaintsResponse,
-          reservationsResponse,
-          partnersResponse,
-        ] = await Promise.all([
-          api.get("/users"),
-          api.get("/all-food"),
-          api.get("/orders"),
-          api.get("/feedback"),
-          api.get("/complaints"),
-          api.get("/reservations"),
-          api.get("/admin/delivery-partners"),
-        ]);
+ 
+// Fetch all dashboard data
+const fetchAdminData = async () => {
+  try {
+    const [
+      usersResponse,
+      foodsResponse,
+      ordersResponse,
+      feedbackResponse,
+      complaintsResponse,
+      reservationsResponse,
+      partnersResponse,
+    ] = await Promise.all([
+      api.get("/users"),
+      api.get("/all-food"),
+      api.get("/orders"),
+      api.get("/feedback"),
+      api.get("/complaints"),
+      api.get("/reservations"),
+      api.get("/admin/delivery-partners"),
+    ]);
 
-        setUsers(usersResponse.data);
-        setFoods(foodsResponse.data.data || []);
-        setOrders(ordersResponse.data);
-        setFeedback(feedbackResponse.data);
-        setComplaints(complaintsResponse.data);
-        setReservations(reservationsResponse.data);
-        setDeliveryPartners(partnersResponse.data || []);
+    setUsers(usersResponse.data);
+    setFoods(foodsResponse.data.data || []);
+    setOrders(ordersResponse.data);
+    setFeedback(feedbackResponse.data);
+    setComplaints(complaintsResponse.data);
+    setReservations(reservationsResponse.data);
+    setDeliveryPartners(partnersResponse.data || []);
 
-      } catch (error) {
-        console.error("Failed to fetch admin data:", error);
-        setError("Unable to load dashboard data.");
-      } finally {
-        setLoading(false);
-      }
+  } catch (error) {
+    console.error("Failed to fetch admin data:", error);
+    setError("Unable to load dashboard data.");
+  } finally {
+    setLoading(false);
+  }
+};
+
+useEffect(() => {
+  fetchAdminData();
+}, []);
+
+// Reset Food Form
+const resetFoodForm = () => {
+  setFoodData({
+    name: "",
+    price: "",
+    category: "",
+    foodType: "",
+    preparationTime: ""
+  });
+
+  setEditingFoodId(null);
+  setShowFoodForm(false);
+};
+
+// Handle Food Input Changes
+const handleFoodInputChange = (e) => {
+  const { name, value } = e.target;
+
+  setFoodData((prev) => ({
+    ...prev,
+    [name]: value
+  }));
+};
+
+// Edit Existing Food
+const handleEditFood = (food) => {
+  setFoodData({
+    name: food.name || "",
+    price: food.price ?? "",
+    category: food.category || "",
+    foodType: food.foodType || "",
+    preparationTime: food.preparationTime ?? ""
+  });
+
+  setEditingFoodId(food.id);
+  setShowFoodForm(true);
+};
+
+// Add or Update Food
+const handleFoodSubmit = async (e) => {
+  e.preventDefault();
+
+  try {
+    setSavingFood(true);
+
+    const payload = {
+      name: foodData.name.trim(),
+      price: Number(foodData.price),
+      category: foodData.category,
+      foodType: foodData.foodType,
+      preparationTime: Number(foodData.preparationTime)
     };
 
-    fetchAdminData();
-  }, []);
+    if (editingFoodId) {
+      await api.put(`/update-food/${editingFoodId}`, payload);
+      alert("Food updated successfully!");
+    } else {
+      await api.post("/add-food", payload);
+      alert("Food added successfully!");
+    }
+
+    await fetchAdminData();
+    resetFoodForm();
+
+  } catch (error) {
+    console.error("Food save error:", error);
+
+    alert(
+      error.response?.data?.message ||
+      "Unable to save food. Please try again."
+    );
+  } finally {
+    setSavingFood(false);
+  }
+};
+
 
   // Create Delivery Partner
   const handleCreatePartner = async (event) => {
@@ -376,6 +466,142 @@ function AdminDashboard() {
         </div>
 
       </div>
+
+
+{/* Food Management */}
+<div className="admin-section">
+  <div className="section-header">
+    <h2>Food Management</h2>
+
+    <button
+      type="button"
+      onClick={() => {
+        if (showFoodForm) {
+          resetFoodForm();
+        } else {
+          setShowFoodForm(true);
+        }
+      }}
+    >
+      {showFoodForm ? "Close Form" : "Add Food"}
+    </button>
+  </div>
+
+  {showFoodForm && (
+    <form onSubmit={handleFoodSubmit} className="food-form">
+      <h3>{editingFoodId ? "Edit Food" : "Add New Food"}</h3>
+
+      <input
+        type="text"
+        name="name"
+        placeholder="Food Name"
+        value={foodData.name}
+        onChange={handleFoodInputChange}
+        required
+      />
+
+      <input
+        type="number"
+        name="price"
+        placeholder="Price"
+        value={foodData.price}
+        onChange={handleFoodInputChange}
+        min="0.01"
+        step="0.01"
+        required
+      />
+
+      <input
+        type="text"
+        name="category"
+        placeholder="Category (e.g. Indian)"
+        value={foodData.category}
+        onChange={handleFoodInputChange}
+        required
+      />
+
+      <input
+        type="text"
+        name="foodType"
+        placeholder="Food Type (e.g. VEG)"
+        value={foodData.foodType}
+        onChange={handleFoodInputChange}
+        required
+      />
+
+      <input
+        type="number"
+        name="preparationTime"
+        placeholder="Preparation Time (minutes)"
+        value={foodData.preparationTime}
+        onChange={handleFoodInputChange}
+        min="1"
+        step="1"
+        required
+      />
+
+      <button type="submit" disabled={savingFood}>
+        {savingFood
+          ? "Saving..."
+          : editingFoodId
+            ? "Update Food"
+            : "Save Food"}
+      </button>
+
+      <button type="button" onClick={resetFoodForm}>
+        Cancel
+      </button>
+    </form>
+  )}
+
+  <div className="food-management-list">
+    <h3>Existing Food Items</h3>
+
+    {foods.length === 0 ? (
+      <p>No food items available.</p>
+    ) : (
+      <div className="food-table-wrapper">
+        <table>
+          <thead>
+            <tr>
+              <th>Name</th>
+              <th>Price</th>
+              <th>Category</th>
+              <th>Food Type</th>
+              <th>Preparation Time</th>
+              <th>Action</th>
+            </tr>
+          </thead>
+
+          <tbody>
+            {foods.map((food) => (
+              <tr key={food.id}>
+                <td>{food.name}</td>
+                <td>₹{food.price}</td>
+                <td>{food.category}</td>
+                <td>{food.foodType}</td>
+                <td>
+                  {food.preparationTime
+                    ? `${food.preparationTime} min`
+                    : "Not set"}
+                </td>
+                <td>
+                  <button
+                    type="button"
+                    onClick={() => handleEditFood(food)}
+                  >
+                    Edit
+                  </button>
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    )}
+  </div>
+</div>
+
 
       {/* Delivery Partner Management */}
       <div className="admin-section delivery-partner-management">

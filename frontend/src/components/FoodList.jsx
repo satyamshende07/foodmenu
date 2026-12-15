@@ -78,6 +78,7 @@ function FoodList({ cart, setCart, limit }) {
     "French Fries": "/images/french-fries.png",
     "Peri Peri Fries": "/images/peri-peri-fries.png",
     "Veg Sandwich": "/images/veg-sandwich.png",
+    "Masala Dosa": "/images/masala-dosa.png",
   };
 
   // Food descriptions
@@ -1063,6 +1064,12 @@ function FoodList({ cart, setCart, limit }) {
 
                   <p>{food.category}</p>
 
+                  {food.preparationTime && (
+  <p className="food-preparation-time">
+    🕒 {food.preparationTime} min
+  </p>
+)}
+
                   {/* Food Rating */}
                   <div className="food-card-rating">
 
@@ -1207,6 +1214,12 @@ function FoodList({ cart, setCart, limit }) {
               </div>
 
               <h2>{selectedFood.name}</h2>
+
+              {selectedFood.preparationTime && (
+  <p className="food-preparation-time">
+    🕒 Preparation Time: {selectedFood.preparationTime} min
+  </p>
+)}
 
               {/* Average Rating */}
               <div className="food-modal-rating">

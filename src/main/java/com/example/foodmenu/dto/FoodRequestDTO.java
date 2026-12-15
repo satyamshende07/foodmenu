@@ -19,4 +19,7 @@ public class FoodRequestDTO {
     private String category;
 
     private String foodType;
+
+    @Positive(message = "Preparation time must be greater than zero")
+    private Integer preparationTime;
 }
