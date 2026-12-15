@@ -28,8 +28,11 @@ const formatReservationTime = (time) => {
 };
 
 function AdminDashboard() {
+  const [activeSection, setActiveSection] = useState("dashboard");
   const [users, setUsers] = useState([]);
+  const [userSearch, setUserSearch] = useState("");
   const [foods, setFoods] = useState([]);
+  const [foodSearch, setFoodSearch] = useState("");
   // Food Management States
 const [showFoodForm, setShowFoodForm] = useState(false);
 const [editingFoodId, setEditingFoodId] = useState(null);
@@ -43,6 +46,7 @@ const [foodData, setFoodData] = useState({
   preparationTime: ""
 });
   const [orders, setOrders] = useState([]);
+  const [orderSearch, setOrderSearch] = useState("");
   const [feedback, setFeedback] = useState([]);
   const [complaints, setComplaints] = useState([]);
   const [reservations, setReservations] = useState([]);
@@ -112,6 +116,39 @@ const fetchAdminData = async () => {
 useEffect(() => {
   fetchAdminData();
 }, []);
+
+// Filter food items by name, category, or food type
+const filteredFoods = foods.filter((food) => {
+  const search = foodSearch.trim().toLowerCase();
+
+  return (
+    food.name?.toLowerCase().includes(search) ||
+    food.category?.toLowerCase().includes(search) ||
+    food.foodType?.toLowerCase().includes(search)
+  );
+});
+
+// Filter orders by order ID, customer name, or order status
+const filteredOrders = orders.filter((order) => {
+  const search = orderSearch.trim().toLowerCase();
+
+  return (
+    order.id?.toLowerCase().includes(search) ||
+    order.customerName?.toLowerCase().includes(search) ||
+    order.orderStatus?.toLowerCase().includes(search)
+  );
+});
+
+// Filter users by username, email, or role
+const filteredUsers = users.filter((user) => {
+  const search = userSearch.trim().toLowerCase();
+
+  return (
+    user.username?.toLowerCase().includes(search) ||
+    user.email?.toLowerCase().includes(search) ||
+    user.role?.toLowerCase().includes(search)
+  );
+});
 
 // Reset Food Form
 const resetFoodForm = () => {
@@ -427,11 +464,51 @@ const handleFoodSubmit = async (e) => {
   }
 
   return (
-    <div className="admin-dashboard">
+    <div className="admin-dashboard admin-layout">
+      <aside className="admin-sidebar">
+        <div className="admin-sidebar-brand">
+          <span className="admin-brand-icon">🍽️</span>
+          <div><h2>CRAVE &amp; CO.</h2><p>Admin Panel</p></div>
+        </div>
+        <p className="admin-nav-heading">MAIN MENU</p>
+        <nav className="admin-navigation" aria-label="Admin sections">
+          {[
+            { id: "dashboard", label: "Dashboard", icon: "▦" },
+            { id: "food", label: "Food Management", icon: "🍴" },
+            { id: "orders", label: "Order Management", icon: "🛍️" },
+            { id: "users", label: "User Management", icon: "👥" },
+            { id: "partners", label: "Delivery Partners", icon: "🛵" },
+            { id: "reservations", label: "Reservations", icon: "📅" },
+            { id: "feedback", label: "Feedback", icon: "💬" },
+            { id: "complaints", label: "Complaints", icon: "⚠️" },
+          ].map((item) => (
+            <button key={item.id} type="button"
+              className={`admin-nav-item ${activeSection === item.id ? "active" : ""}`}
+              onClick={() => setActiveSection(item.id)}
+              aria-current={activeSection === item.id ? "page" : undefined}>
+              <span className="admin-nav-icon">{item.icon}</span><span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+        <div className="admin-sidebar-footer">
+          <span>Crave &amp; Co.</span>
+          <small>Management System</small>
+          <button
+            type="button"
+            className="admin-back-website"
+            onClick={() => (window.location.href = "/")}
+          >
+            ← Back to Website
+          </button>
+        </div>
+      </aside>
+      <main className="admin-main-content">
+        <header className="admin-page-header">
+          <div><h1>Admin Dashboard</h1><p>Welcome to Crave &amp; Co. Administration</p></div>
+        </header>
 
-      <h1>Admin Dashboard</h1>
-      <p>Welcome to Crave & Co. Administration</p>
-
+      {activeSection === "dashboard" && (
+        <>
       {/* Dashboard Statistics */}
       <div className="admin-stats">
 
@@ -468,6 +545,11 @@ const handleFoodSubmit = async (e) => {
       </div>
 
 
+        </>
+      )}
+
+      {activeSection === "food" && (
+        <>
 {/* Food Management */}
 <div className="admin-section">
   <div className="section-header">
@@ -557,8 +639,23 @@ const handleFoodSubmit = async (e) => {
   <div className="food-management-list">
     <h3>Existing Food Items</h3>
 
-    {foods.length === 0 ? (
-      <p>No food items available.</p>
+    <div className="admin-search-wrapper">
+      <input
+        type="text"
+        className="admin-search-input"
+        placeholder="Search by food name, category or food type..."
+        value={foodSearch}
+        onChange={(event) => setFoodSearch(event.target.value)}
+        aria-label="Search food items"
+      />
+    </div>
+
+    {filteredFoods.length === 0 ? (
+      <p>
+        {foodSearch.trim()
+          ? "No matching food items found."
+          : "No food items available."}
+      </p>
     ) : (
       <div className="food-table-wrapper">
         <table>
@@ -574,7 +671,7 @@ const handleFoodSubmit = async (e) => {
           </thead>
 
           <tbody>
-            {foods.map((food) => (
+            {filteredFoods.map((food) => (
               <tr key={food.id}>
                 <td>{food.name}</td>
                 <td>₹{food.price}</td>
@@ -603,6 +700,11 @@ const handleFoodSubmit = async (e) => {
 </div>
 
 
+        </>
+      )}
+
+      {activeSection === "partners" && (
+        <>
       {/* Delivery Partner Management */}
       <div className="admin-section delivery-partner-management">
 
@@ -723,13 +825,33 @@ const handleFoodSubmit = async (e) => {
 
       </div>
 
+        </>
+      )}
+
+      {activeSection === "orders" && (
+        <>
       {/* Order Management */}
       <div className="admin-section">
 
         <h2>Order Management</h2>
 
-        {orders.length === 0 ? (
-          <p>No orders available.</p>
+        <div className="admin-search-wrapper">
+          <input
+            type="text"
+            className="admin-search-input"
+            placeholder="Search by order ID, customer name or status..."
+            value={orderSearch}
+            onChange={(event) => setOrderSearch(event.target.value)}
+            aria-label="Search orders"
+          />
+        </div>
+
+        {filteredOrders.length === 0 ? (
+          <p>
+            {orderSearch.trim()
+              ? "No matching orders found."
+              : "No orders available."}
+          </p>
         ) : (
           <div className="admin-table-scroll">
 
@@ -749,7 +871,7 @@ const handleFoodSubmit = async (e) => {
               </thead>
 
               <tbody>
-                {orders.map((order) => (
+                {filteredOrders.map((order) => (
                   <tr key={order.id}>
 
                     <td>{order.id}</td>
@@ -855,6 +977,11 @@ const handleFoodSubmit = async (e) => {
 
       </div>
 
+        </>
+      )}
+
+      {activeSection === "feedback" && (
+        <>
       {/* Customer Feedback */}
       <div className="admin-section">
 
@@ -896,13 +1023,29 @@ const handleFoodSubmit = async (e) => {
 
       </div>
 
+        </>
+      )}
+
+      {activeSection === "users" && (
+        <>
       {/* User Management */}
       <div className="admin-section">
 
         <h2>User Management</h2>
 
-        {users.length === 0 ? (
-          <p>No users available.</p>
+        <div className="admin-search-wrapper">
+          <input
+            type="text"
+            className="admin-search-input"
+            placeholder="Search by username, email or role..."
+            value={userSearch}
+            onChange={(event) => setUserSearch(event.target.value)}
+            aria-label="Search users"
+          />
+        </div>
+
+        {filteredUsers.length === 0 ? (
+          <p>{userSearch.trim() ? "No matching users found." : "No users available."}</p>
         ) : (
           <div className="admin-table-scroll">
 
@@ -917,7 +1060,7 @@ const handleFoodSubmit = async (e) => {
               </thead>
 
               <tbody>
-                {users.map((user) => (
+                {filteredUsers.map((user) => (
                   <tr key={user.id}>
                     <td>{user.id}</td>
                     <td>{user.username}</td>
@@ -937,6 +1080,11 @@ const handleFoodSubmit = async (e) => {
 
       </div>
 
+        </>
+      )}
+
+      {activeSection === "reservations" && (
+        <>
       {/* Reservation Management */}
       <div className="admin-section">
 
@@ -1004,6 +1152,9 @@ const handleFoodSubmit = async (e) => {
         )}
 
       </div>
+
+        </>
+      )}
 
       {/* Rejection Details Modal */}
       {showRejectionModal && (
@@ -1104,6 +1255,8 @@ const handleFoodSubmit = async (e) => {
         </div>
       )}
 
+      {activeSection === "complaints" && (
+        <>
       {/* Customer Complaints */}
       <div className="admin-section">
 
@@ -1167,6 +1320,10 @@ const handleFoodSubmit = async (e) => {
 
       </div>
 
+        </>
+      )}
+
+      </main>
     </div>
   );
 }

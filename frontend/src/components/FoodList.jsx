@@ -298,31 +298,33 @@ function FoodList({ cart, setCart, limit }) {
   }, [handleLoadFoods]);
 
   // Load logged-in user's wishlist
-  useEffect(() => {
+ useEffect(() => {
+
+    const role = localStorage.getItem("role");
+
+    if (role !== "USER") {
+        setWishlistFoodIds([]);
+        return;
+    }
 
     const loadWishlist = async () => {
+        try {
+            setWishlistLoading(true);
 
-      try {
+            const data = await getWishlist();
 
-        setWishlistLoading(true);
+            setWishlistFoodIds(data.foodIds || []);
 
-        const data = await getWishlist();
-
-        setWishlistFoodIds(data.foodIds || []);
-
-      } catch (error) {
-
-        console.error("Wishlist loading error:", error);
-
-      } finally {
-        setWishlistLoading(false);
-      }
+        } catch (error) {
+            console.error("Wishlist loading error:", error);
+        } finally {
+            setWishlistLoading(false);
+        }
     };
 
     loadWishlist();
 
-  }, []);
-
+}, []);
   // Load ratings for all food items
   useEffect(() => {
 

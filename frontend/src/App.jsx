@@ -2,7 +2,7 @@
 import "./App.css";
 
 import { useState } from "react";
-import { Routes, Route, useNavigate, Link } from "react-router-dom";
+import { Routes, Route, useNavigate, Link, useLocation } from "react-router-dom";
 
 import Cart from "./components/Cart";
 import Checkout from "./components/Checkout";
@@ -24,6 +24,8 @@ import FeedbackPage from "./pages/FeedbackPage";
 function App() {
 
   const navigate = useNavigate();
+  const location = useLocation();
+const isAdminPage = location.pathname === "/admin";
 
   const [isLoggedIn, setIsLoggedIn] = useState(
     Boolean(localStorage.getItem("token"))
@@ -92,9 +94,10 @@ function App() {
 
     <div className="app">
 
-      {/* Navigation */}
-      <header className="navbar">
-
+      {!isAdminPage && (
+  <>
+    {/* Navigation */}
+    <header className="navbar">
         <h1 className="logo">
           Crave <span>&</span> Co.
         </h1>
@@ -221,6 +224,8 @@ function App() {
         </div>
 
       </header>
+        </>
+)}
 
 
       {/* Page Routes */}
