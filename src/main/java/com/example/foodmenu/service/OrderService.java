@@ -266,6 +266,14 @@ public class OrderService {
         boolean assignmentChanged =
                 !partner.getId().equals(order.getDeliveryPartnerId());
 
+        // Prevent assigning new orders to offline delivery partners
+        if (assignmentChanged && !Boolean.TRUE.equals(partner.getIsAvailable())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This delivery partner is currently offline"
+            );
+        }
+
         // Assign partner
         order.setDeliveryPartnerId(partner.getId());
         order.setDeliveryPartnerName(partner.getUsername());
@@ -390,7 +398,21 @@ public class OrderService {
             );
         }
 
-        return orderRepository.findByDeliveryPartnerId(partner.getId());
+        List<Order> assignedOrders =
+                orderRepository.findByDeliveryPartnerId(partner.getId());
+
+        // Offline partners can access only past orders
+        if (!Boolean.TRUE.equals(partner.getIsAvailable())) {
+            return assignedOrders.stream()
+                    .filter(order ->
+                            "DELIVERED".equals(order.getOrderStatus())
+                                    || "CANCELLED".equals(order.getOrderStatus())
+                    )
+                    .toList();
+        }
+
+        // Online partners can access all assigned orders
+        return assignedOrders;
     }
 
     // Update delivery status (Delivery Partner)

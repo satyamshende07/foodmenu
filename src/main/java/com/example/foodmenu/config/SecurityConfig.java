@@ -118,9 +118,10 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
 
                         // Users
+                        // Users
                         .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+                        .requestMatchers("/users/availability/**").hasRole("DELIVERY_PARTNER")
                         .requestMatchers("/admin/delivery-partners/**").hasRole("ADMIN")
-
                         // Orders
                         .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
                         .requestMatchers(

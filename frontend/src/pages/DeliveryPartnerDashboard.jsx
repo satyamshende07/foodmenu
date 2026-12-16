@@ -11,6 +11,10 @@ function DeliveryPartnerDashboard() {
   const [trackingOrders, setTrackingOrders] = useState({});
   const [deliveryOtps, setDeliveryOtps] = useState({});
   const [activeTab, setActiveTab] = useState("active");
+  const [isAvailable, setIsAvailable] = useState(false);
+  const [availabilityLoading, setAvailabilityLoading] = useState(true);
+  const [availabilityUpdating, setAvailabilityUpdating] = useState(false);
+  const [availabilityError, setAvailabilityError] = useState("");
 
   const watchIds = useRef({});
 
@@ -37,15 +41,82 @@ function DeliveryPartnerDashboard() {
     }
   };
 
-  useEffect(() => {
-    fetchAssignedOrders();
+  // Fetch the logged-in delivery partner's saved Online/Offline status
+  const fetchAvailability = async () => {
+    try {
+      setAvailabilityLoading(true);
+      setAvailabilityError("");
 
-    return () => {
-      Object.values(watchIds.current).forEach((watchId) => {
-        navigator.geolocation.clearWatch(watchId);
-      });
-    };
-  }, []);
+      const response = await api.get("/users/availability");
+      setIsAvailable(response.data === true);
+    } catch (error) {
+      console.error("Failed to fetch availability:", error);
+      setAvailabilityError(
+        error.response?.data?.message ||
+        "Unable to load your duty status. Please try again."
+      );
+    } finally {
+      setAvailabilityLoading(false);
+    }
+  };
+
+  // Switch Online/Offline and persist the status in MongoDB
+  const handleAvailabilityToggle = async () => {
+    const nextAvailability = !isAvailable;
+
+    try {
+      setAvailabilityUpdating(true);
+      setAvailabilityError("");
+
+      const response = await api.put(
+        `/users/availability?available=${nextAvailability}`
+      );
+
+      setIsAvailable(response.data === true);
+    } catch (error) {
+      console.error("Failed to update availability:", error);
+      setAvailabilityError(
+        error.response?.data?.message ||
+        "Unable to update your duty status. Please try again."
+      );
+    } finally {
+      setAvailabilityUpdating(false);
+    }
+  };
+
+  useEffect(() => {
+  fetchAvailability();
+
+  return () => {
+    Object.values(watchIds.current).forEach((watchId) => {
+      navigator.geolocation.clearWatch(watchId);
+    });
+  };
+}, []);
+
+useEffect(() => {
+  if (availabilityLoading) return;
+
+  // Fetch orders in both online and offline modes
+  fetchAssignedOrders();
+
+  if (!isAvailable) {
+    // Offline partners should see only past orders
+    setActiveTab("past");
+    setTrackingOrders({});
+    setDeliveryOtps({});
+
+    // Stop all active GPS tracking
+    Object.values(watchIds.current).forEach((watchId) => {
+      navigator.geolocation.clearWatch(watchId);
+    });
+
+    watchIds.current = {};
+  } else {
+    // Online partners can see active and past orders
+    setActiveTab("active");
+  }
+}, [isAvailable, availabilityLoading]);
 
   // Start live GPS tracking for an order
   const startTracking = (orderId) => {
@@ -358,15 +429,63 @@ function DeliveryPartnerDashboard() {
           <h1>Delivery Dashboard</h1>
           <p>Manage your assigned deliveries with Crave &amp; Co.</p>
         </div>
-        <button
-          className="delivery-refresh-button"
-          type="button"
-          onClick={fetchAssignedOrders}
-          disabled={loading}
-        >
-          Refresh Orders
-        </button>
+        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "9px 12px", border: "1px solid #e5e7eb", borderRadius: "10px", background: "#fff" }}>
+            <span
+              style={{
+                width: "10px",
+                height: "10px",
+                borderRadius: "50%",
+                background: isAvailable ? "#16a34a" : "#9ca3af",
+                display: "inline-block"
+              }}
+            />
+            <div>
+              <strong style={{ display: "block", fontSize: "14px", color: isAvailable ? "#15803d" : "#4b5563" }}>
+                {availabilityLoading ? "Checking duty..." : isAvailable ? "Online" : "Offline"}
+              </strong>
+              <span style={{ display: "block", fontSize: "12px", color: "#6b7280" }}>
+                {isAvailable ? "Available for new orders" : "Not available for new orders"}
+              </span>
+            </div>
+            <button
+              type="button"
+              onClick={handleAvailabilityToggle}
+              disabled={availabilityLoading || availabilityUpdating || Boolean(availabilityError)}
+              aria-pressed={isAvailable}
+              style={{
+                border: "none",
+                borderRadius: "7px",
+                padding: "9px 13px",
+                color: "#fff",
+                background: isAvailable ? "#dc2626" : "#16a34a",
+                cursor: availabilityLoading || availabilityUpdating || availabilityError ? "not-allowed" : "pointer",
+                opacity: availabilityLoading || availabilityUpdating || availabilityError ? 0.6 : 1,
+                fontWeight: 600,
+                whiteSpace: "nowrap"
+              }}
+            >
+              {availabilityUpdating ? "Updating..." : isAvailable ? "Go Offline" : "Go Online"}
+            </button>
+          </div>
+          <button
+            className="delivery-refresh-button"
+            type="button"
+            onClick={fetchAssignedOrders}
+            disabled={loading}
+          >
+            Refresh Orders
+          </button>
+        </div>
       </div>
+      {availabilityError && (
+        <div role="alert" style={{ margin: "10px 0", color: "#b91c1c", fontSize: "14px" }}>
+          {availabilityError} {" "}
+          <button type="button" onClick={fetchAvailability} disabled={availabilityLoading}>
+            Retry
+          </button>
+        </div>
+      )}
 
       <div className="delivery-summary-grid">
         <div className="delivery-summary-card">
@@ -395,25 +514,22 @@ function DeliveryPartnerDashboard() {
         </div>
 
         <div className="delivery-order-tabs" role="tablist" aria-label="Order categories">
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "active"}
-            className={activeTab === "active" ? "active" : ""}
-            onClick={() => setActiveTab("active")}
-          >
-            Active Orders <span>{activeOrders.length}</span>
-          </button>
-          <button
-            type="button"
-            role="tab"
-            aria-selected={activeTab === "past"}
-            className={activeTab === "past" ? "active" : ""}
-            onClick={() => setActiveTab("past")}
-          >
-            Past Orders <span>{pastOrders.length}</span>
-          </button>
-        </div>
+  {isAvailable && (
+    <button
+      className={`delivery-order-tab ${activeTab === "active" ? "active" : ""}`}
+      onClick={() => setActiveTab("active")}
+    >
+      Active Orders <span>{activeOrders.length}</span>
+    </button>
+  )}
+
+  <button
+    className={`delivery-order-tab ${activeTab === "past" ? "active" : ""}`}
+    onClick={() => setActiveTab("past")}
+  >
+    Past Orders <span>{pastOrders.length}</span>
+  </button>
+</div>
 
         {visibleOrders.length === 0 ? (
           <div className="delivery-empty-state">
