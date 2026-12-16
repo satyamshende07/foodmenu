@@ -22,6 +22,9 @@
 
   function MyProfile() {
 
+    const [activeSection, setActiveSection] = useState("overview");
+    const [orderFilter, setOrderFilter] = useState("ALL");
+
     const [profile, setProfile] = useState(null);
     const [loading, setLoading] = useState(true);
     const [error, setError] = useState("");
@@ -652,61 +655,59 @@ const handleTrackOrder = async (orderId) => {
         ].includes(order.orderStatus)
     ).length;
 
+    const filteredOrders = orders.filter((order) => {
+      if (orderFilter === "ACTIVE") {
+        return !["DELIVERED", "CANCELLED"].includes(order.orderStatus);
+      }
+      if (orderFilter === "DELIVERED") return order.orderStatus === "DELIVERED";
+      if (orderFilter === "CANCELLED") return order.orderStatus === "CANCELLED";
+      return true;
+    });
+
     return (
-
-      <div className="profile-page">
-
-        <div className="profile-header">
-
-          <span className="profile-eyebrow">
-            YOUR ACCOUNT
-          </span>
-
-          <h1>My Profile</h1>
-
-          <p>
-            Manage your Crave & Co. account details.
-          </p>
-
-        </div>
-
-        <div className="profile-card">
-
-          {/* Order Statistics */}
-          <div className="profile-order-stats">
-
-            <div className="profile-stat-card">
-
-              <span>📦</span>
-
-              <h3>{totalOrders}</h3>
-
-              <p>Total Orders</p>
-
+      <div className="profile-page profile-dashboard">
+        <div className="profile-dashboard-layout">
+          <aside className="profile-sidebar">
+            <div className="profile-sidebar-brand">
+              <span className="profile-sidebar-logo">CC</span>
+              <div><strong>Crave & Co.</strong><small>MY ACCOUNT</small></div>
             </div>
 
-            <div className="profile-stat-card">
-
-              <span>✅</span>
-
-              <h3>{deliveredOrders}</h3>
-
-              <p>Delivered</p>
-
+            <div className="profile-sidebar-account-intro">
+              <span className="profile-eyebrow">YOUR ACCOUNT</span>
+              <h1>My Account</h1>
+              <p>Manage your Crave & Co. profile, security and orders.</p>
+              <div className="profile-header-user">
+                <span className="profile-avatar">{initials}</span>
+                <div><strong>{profile.username}</strong><small>{profile.role}</small></div>
+              </div>
             </div>
 
-            <div className="profile-stat-card">
+            <nav className="profile-sidebar-nav" aria-label="Account navigation">
+              <button type="button" className={`profile-nav-link ${activeSection === "overview" ? "active" : ""}`} onClick={() => setActiveSection("overview")}><span>▦</span> Overview</button>
+              <button type="button" className={`profile-nav-link ${activeSection === "details" ? "active" : ""}`} onClick={() => setActiveSection("details")}><span>◉</span> Profile Details</button>
+              <button type="button" className={`profile-nav-link ${activeSection === "security" ? "active" : ""}`} onClick={() => setActiveSection("security")}><span>♧</span> Security</button>
+              <button type="button" className={`profile-nav-link ${activeSection === "orders" ? "active" : ""}`} onClick={() => setActiveSection("orders")}><span>▤</span> My Orders <span className="profile-nav-count">{totalOrders}</span></button>
+            </nav>
+          </aside>
 
-              <span>🚚</span>
+          <main className="profile-main">
+            {activeSection === "overview" && (
+              <section className="profile-content-section">
+                <div className="profile-order-stats">
+                  <div className="profile-stat-card"><span>📦</span><h3>{totalOrders}</h3><p>Total Orders</p></div>
+                  <div className="profile-stat-card"><span>✅</span><h3>{deliveredOrders}</h3><p>Delivered</p></div>
+                  <div className="profile-stat-card"><span>🚚</span><h3>{pendingOrders}</h3><p>In Progress</p></div>
+                </div>
+                <div className="profile-card profile-recent-orders"><div className="profile-section-heading"><div><span>RECENT ACTIVITY</span><h2>Recent Orders</h2><p>Your latest order updates in one place.</p></div><button type="button" className="profile-action-link" onClick={() => setActiveSection("orders")}>View all orders →</button></div>
+                  {ordersLoading ? <p>Loading your orders...</p> : orders.length === 0 ? <p>You haven't placed any orders yet.</p> : orders.slice(0,3).map((order) => <div className="profile-recent-order-row" key={order.id}><div><strong>#{String(order.id).slice(-8)}</strong><small>{order.orderDate ? new Date(order.orderDate).toLocaleDateString("en-IN") : "Date unavailable"}</small></div><span className={`profile-order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}>{order.orderStatus?.replaceAll("_", " ")}</span><strong>₹{order.totalAmount}</strong></div>)}
+                </div>
+              </section>
+            )}
 
-              <h3>{pendingOrders}</h3>
-
-              <p>In Progress</p>
-
-            </div>
-
-          </div>
-
+            {activeSection === "details" && (
+              <section className="profile-content-section profile-card">
+                <div className="profile-section-heading"><div><span>ACCOUNT</span><h2>Profile Details</h2><p>Manage your personal account information.</p></div></div>
           {/* Profile Information */}
           <div className="profile-top">
 
@@ -815,8 +816,75 @@ const handleTrackOrder = async (orderId) => {
           )}
 
           
+
+          {/* Account Information */}
+          <div className="profile-details-heading">
+
+            <h3>Account Information</h3>
+
+            <span>Personal details</span>
+
+          </div>
+
+          <div className="profile-detail">
+
+            <div className="detail-icon">
+              👤
+            </div>
+
+            <div>
+
+              <span>Username</span>
+
+              <strong>{profile.username}</strong>
+
+            </div>
+
+          </div>
+
+          <div className="profile-detail">
+
+            <div className="detail-icon">
+              🛡️
+            </div>
+
+            <div>
+
+              <span>Account Role</span>
+
+              <strong>{profile.role}</strong>
+
+            </div>
+
+          </div>
+
+          <div className="profile-detail">
+
+            <div className="detail-icon">
+              🆔
+            </div>
+
+            <div>
+
+              <span>User ID</span>
+
+              <strong className="profile-user-id">
+                {profile.id}
+              </strong>
+
+            </div>
+
+          </div>
+
+
+              </section>
+            )}
+
+            {activeSection === "security" && (
+              <section className="profile-content-section profile-card">
+                <div className="profile-section-heading"><div><span>ACCOUNT SECURITY</span><h2>Change Password</h2><p>Choose a strong password to keep your account secure.</p></div></div>
 {/* Change Password - visible only in Edit Profile mode */}
-{isEditing && (
+{true && (
   <section className="change-password-section">
     <div className="profile-details-heading">
       <h3>Change Password</h3>
@@ -882,65 +950,13 @@ const handleTrackOrder = async (orderId) => {
 )}
 
 
-          {/* Account Information */}
-          <div className="profile-details-heading">
 
-            <h3>Account Information</h3>
+              </section>
+            )}
 
-            <span>Personal details</span>
-
-          </div>
-
-          <div className="profile-detail">
-
-            <div className="detail-icon">
-              👤
-            </div>
-
-            <div>
-
-              <span>Username</span>
-
-              <strong>{profile.username}</strong>
-
-            </div>
-
-          </div>
-
-          <div className="profile-detail">
-
-            <div className="detail-icon">
-              🛡️
-            </div>
-
-            <div>
-
-              <span>Account Role</span>
-
-              <strong>{profile.role}</strong>
-
-            </div>
-
-          </div>
-
-          <div className="profile-detail">
-
-            <div className="detail-icon">
-              🆔
-            </div>
-
-            <div>
-
-              <span>User ID</span>
-
-              <strong className="profile-user-id">
-                {profile.id}
-              </strong>
-
-            </div>
-
-          </div>
-
+            {activeSection === "orders" && (
+              <section className="profile-content-section profile-card">
+                <div className="profile-section-heading"><div><span>ORDER MANAGEMENT</span><h2>My Orders</h2><p>View order progress, delivery tracking and past purchases.</p></div><span className="profile-order-total">{ordersLoading ? "Loading..." : `${totalOrders} orders`}</span></div>
           {/* My Order History */}
           <div className="profile-order-history">
 
@@ -960,6 +976,26 @@ const handleTrackOrder = async (orderId) => {
 
             </div>
 
+            <div className="profile-order-filters" role="group" aria-label="Filter orders">
+              {[
+                ["ALL", "All orders"],
+                ["ACTIVE", "Active"],
+                ["DELIVERED", "Delivered"],
+                ["CANCELLED", "Cancelled"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  className={orderFilter === value ? "active" : ""}
+                  onClick={() => setOrderFilter(value)}
+                  aria-pressed={orderFilter === value}
+                >
+                  {label}
+                  {value === "ALL" ? ` (${totalOrders})` : ` (${orders.filter((order) => value === "ACTIVE" ? !["DELIVERED", "CANCELLED"].includes(order.orderStatus) : order.orderStatus === value).length})`}
+                </button>
+              ))}
+            </div>
+
             {ordersLoading ? (
 
               <p>Loading your orders...</p>
@@ -968,9 +1004,13 @@ const handleTrackOrder = async (orderId) => {
 
               <p>You haven't placed any orders yet.</p>
 
+            ) : filteredOrders.length === 0 ? (
+
+              <p className="profile-empty-orders">No orders found in this category.</p>
+
             ) : (
 
-              orders.map((order) => (
+              filteredOrders.map((order) => (
 
                 <div
                   className="profile-order-card"
@@ -1297,6 +1337,9 @@ const handleTrackOrder = async (orderId) => {
 
           </div>
 
+              </section>
+            )}
+          </main>
         </div>
 
         {/* Order Details Popup */}
