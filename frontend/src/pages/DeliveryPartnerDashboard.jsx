@@ -429,45 +429,45 @@ useEffect(() => {
           <h1>Delivery Dashboard</h1>
           <p>Manage your assigned deliveries with Crave &amp; Co.</p>
         </div>
-        <div style={{ display: "flex", alignItems: "center", gap: "12px", flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: "10px", padding: "9px 12px", border: "1px solid #e5e7eb", borderRadius: "10px", background: "#fff" }}>
-            <span
-              style={{
-                width: "10px",
-                height: "10px",
-                borderRadius: "50%",
-                background: isAvailable ? "#16a34a" : "#9ca3af",
-                display: "inline-block"
-              }}
-            />
-            <div>
-              <strong style={{ display: "block", fontSize: "14px", color: isAvailable ? "#15803d" : "#4b5563" }}>
-                {availabilityLoading ? "Checking duty..." : isAvailable ? "Online" : "Offline"}
+        <div className="delivery-header-actions">
+          <div className={`delivery-availability-card ${isAvailable ? "online" : "offline"}`}>
+            <span className="delivery-availability-dot" />
+
+            <div className="delivery-availability-info">
+              <strong>
+                {availabilityLoading
+                  ? "Checking duty..."
+                  : isAvailable
+                    ? "Online"
+                    : "Offline"}
               </strong>
-              <span style={{ display: "block", fontSize: "12px", color: "#6b7280" }}>
-                {isAvailable ? "Available for new orders" : "Not available for new orders"}
+
+              <span>
+                {isAvailable
+                  ? "Available for new orders"
+                  : "Not available for new orders"}
               </span>
             </div>
+
             <button
+              className="delivery-availability-button"
               type="button"
               onClick={handleAvailabilityToggle}
-              disabled={availabilityLoading || availabilityUpdating || Boolean(availabilityError)}
+              disabled={
+                availabilityLoading ||
+                availabilityUpdating ||
+                Boolean(availabilityError)
+              }
               aria-pressed={isAvailable}
-              style={{
-                border: "none",
-                borderRadius: "7px",
-                padding: "9px 13px",
-                color: "#fff",
-                background: isAvailable ? "#dc2626" : "#16a34a",
-                cursor: availabilityLoading || availabilityUpdating || availabilityError ? "not-allowed" : "pointer",
-                opacity: availabilityLoading || availabilityUpdating || availabilityError ? 0.6 : 1,
-                fontWeight: 600,
-                whiteSpace: "nowrap"
-              }}
             >
-              {availabilityUpdating ? "Updating..." : isAvailable ? "Go Offline" : "Go Online"}
+              {availabilityUpdating
+                ? "Updating..."
+                : isAvailable
+                  ? "Go Offline"
+                  : "Go Online"}
             </button>
           </div>
+
           <button
             className="delivery-refresh-button"
             type="button"
