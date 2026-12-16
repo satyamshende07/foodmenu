@@ -1,6 +1,7 @@
 
 package com.example.foodmenu.entity;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
@@ -35,6 +36,21 @@ public class Order {
 
     private String deliveryPartnerName;
 
+    // Delivery OTP verification
+    @JsonIgnore
+    private String deliveryOtpHash;
+
+    @JsonIgnore
+    private LocalDateTime deliveryOtpExpiresAt;
+
+    private Boolean deliveryOtpVerified = false;
+
+    // Delivery arrival and OTP resend tracking
+    private Boolean deliveryCustomerReached = false;
+
+    @JsonIgnore
+    private LocalDateTime deliveryOtpLastSentAt;
+
     private String paymentMethod;
 
     private String paymentStatus = "PENDING";
@@ -52,3 +68,4 @@ public class Order {
     // Tracks whether the feedback invitation email was sent
     private Boolean feedbackEmailSent = false;
 }
+

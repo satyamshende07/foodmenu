@@ -32,6 +32,9 @@
     const [selectedOrder, setSelectedOrder] = useState(null);
     const [trackingOrder, setTrackingOrder] = useState(null);
     const [deliveryLocations, setDeliveryLocations] = useState({});
+    
+    // Private delivery OTP notifications
+    const [deliveryOtps, setDeliveryOtps] = useState({});
 
     // Order Tracking
     const [trackingLoading, setTrackingLoading] = useState(false);
@@ -244,52 +247,89 @@ const formatStageTime = (timestamp) => {
               }
             );
 
-            subscriptions.push(subscription);
+           subscriptions.push(subscription);
 
-          });
+// Private OTP notification for this customer and order
+const otpSubscription = client.subscribe(
+  `/user/queue/orders/${orderId}/delivery-otp`,
+  (message) => {
+    try {
+      const otpEvent = JSON.parse(message.body);
 
-  // Subscribe to live delivery location updates
-  outForDeliveryOrderIds
-    .split(",")
-    .filter(Boolean)
-    .forEach((orderId) => {
+      if (!otpEvent.otp || !otpEvent.orderId) {
+        return;
+      }
 
-      const locationSubscription = client.subscribe(
-        `/topic/orders/${orderId}/location`,
-        (message) => {
-          try {
-            const locationUpdate = JSON.parse(message.body);
+      console.log("Private delivery OTP received:", otpEvent.orderId);
 
-            console.log(
-              "Live delivery location:",
-              locationUpdate
-            );
-
-            if (
-              !Number.isFinite(locationUpdate.latitude) ||
-              !Number.isFinite(locationUpdate.longitude)
-            ) {
-              return;
-            }
-
-            setDeliveryLocations((previousLocations) => ({
-              ...previousLocations,
-              [orderId]: locationUpdate,
-            }));
-
-          } catch (error) {
-            console.error(
-              "Unable to process delivery location:",
-              error
-            );
-          }
-        }
-      );
-
-      subscriptions.push(locationSubscription);
-    });
-
+      setDeliveryOtps((previousOtps) => ({
+        ...previousOtps,
+        [otpEvent.orderId]: {
+          otp: otpEvent.otp,
+          expiresAt: otpEvent.expiresAt,
+          message: otpEvent.message,
         },
+      }));
+    } catch (error) {
+      console.error("Unable to process delivery OTP:", error);
+    }
+  }
+);
+
+subscriptions.push(otpSubscription);
+
+});
+
+          // Subscribe to live delivery location updates for orders out for delivery.
+          outForDeliveryOrderIds
+            .split(",")
+            .filter(Boolean)
+            .forEach((orderId) => {
+              const locationSubscription = client.subscribe(
+                `/topic/orders/${orderId}/location`,
+                (message) => {
+                  try {
+                    const locationUpdate = JSON.parse(message.body);
+
+                    if (
+                      !Number.isFinite(Number(locationUpdate.latitude)) ||
+                      !Number.isFinite(Number(locationUpdate.longitude))
+                    ) {
+                      return;
+                    }
+
+                    console.log("Live delivery location received:", orderId);
+
+                    setDeliveryLocations((previousLocations) => ({
+                      ...previousLocations,
+                      [orderId]: {
+                        ...locationUpdate,
+                        latitude: Number(locationUpdate.latitude),
+                        longitude: Number(locationUpdate.longitude),
+                      },
+                    }));
+
+                    setTrackingOrder((previousOrder) =>
+                      previousOrder?.id === orderId
+                        ? {
+                            ...previousOrder,
+                            deliveryLocation: locationUpdate,
+                          }
+                        : previousOrder
+                    );
+                  } catch (error) {
+                    console.error(
+                      "Unable to process delivery location:",
+                      error
+                    );
+                  }
+                }
+              );
+
+              subscriptions.push(locationSubscription);
+            });
+
+   },
 
         onStompError: (frame) => {
 
@@ -975,7 +1015,47 @@ const handleTrackOrder = async (orderId) => {
       borderRadius: "10px",
       background: "rgba(184, 148, 72, 0.10)",
     }}
+    
   >
+
+    {/* Private Delivery OTP */}
+{deliveryOtps[order.id] && order.orderStatus === "OUT_FOR_DELIVERY" && (
+  <div
+    className="delivery-otp-notice"
+    role="status"
+    style={{
+      margin: "14px 0",
+      padding: "16px",
+      border: "1px solid #b89448",
+      borderRadius: "10px",
+      background: "rgba(184, 148, 72, 0.12)",
+    }}
+  >
+    <strong>🔐 Your Delivery OTP</strong>
+
+    <p style={{ margin: "8px 0" }}>
+      Share this code with your delivery partner only when they arrive.
+    </p>
+
+    <div
+      style={{
+        fontSize: "28px",
+        fontWeight: "bold",
+        letterSpacing: "8px",
+        color: "#b89448",
+      }}
+    >
+      {deliveryOtps[order.id].otp}
+    </div>
+
+    <small>
+      Valid until:{" "}
+      {deliveryOtps[order.id].expiresAt
+        ? new Date(deliveryOtps[order.id].expiresAt).toLocaleTimeString("en-IN")
+        : "10 minutes after generation"}
+    </small>
+  </div>
+)}
     <div style={{ fontWeight: "bold", marginBottom: "6px" }}>
       {order.orderStatus === "DELIVERED"
         ? "✅ Order Delivered!"
@@ -1545,6 +1625,48 @@ const handleTrackOrder = async (orderId) => {
                     location={deliveryLocations[trackingOrder.id]}
                   />
                 )}
+
+                {/* Private Delivery OTP in Tracking Popup */}
+{deliveryOtps[trackingOrder.id] &&
+  trackingOrder.orderStatus === "OUT_FOR_DELIVERY" && (
+    <div
+      className="delivery-otp-notice"
+      role="status"
+      style={{
+        margin: "16px 0",
+        padding: "18px",
+        border: "1px solid #b89448",
+        borderRadius: "10px",
+        background: "rgba(184, 148, 72, 0.12)",
+        textAlign: "center",
+      }}
+    >
+      <h3>🔐 Your Delivery OTP</h3>
+
+      <p>Share this OTP with your delivery partner when they arrive.</p>
+
+      <strong
+        style={{
+          display: "block",
+          fontSize: "32px",
+          letterSpacing: "10px",
+          color: "#b89448",
+          margin: "12px 0",
+        }}
+      >
+        {deliveryOtps[trackingOrder.id].otp}
+      </strong>
+
+      <small>
+        Valid until:{" "}
+        {deliveryOtps[trackingOrder.id].expiresAt
+          ? new Date(
+              deliveryOtps[trackingOrder.id].expiresAt
+            ).toLocaleTimeString("en-IN")
+          : "10 minutes after generation"}
+      </small>
+    </div>
+  )}
 
                 {trackingOrder.orderStatus === "DELIVERED" && (
                   <p>✅ Your order has been delivered successfully!</p>

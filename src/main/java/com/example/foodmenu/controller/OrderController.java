@@ -7,6 +7,8 @@ import org.springframework.http.HttpStatus;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
 import com.example.foodmenu.dto.OrderTrackingDTO;
+import com.example.foodmenu.dto.VerifyDeliveryOtpRequest;
+import jakarta.validation.Valid;
 
 import java.util.List;
 
@@ -130,6 +132,43 @@ public class OrderController {
         return orderService.assignDeliveryPartner(
                 id,
                 deliveryPartnerId
+        );
+    }
+
+    // Mark that the delivery partner has reached the customer
+    @PostMapping("/{id}/reached-customer")
+    public Order reachedCustomer(
+            @PathVariable String id,
+            Authentication authentication) {
+
+        return orderService.reachedCustomer(
+                id,
+                authentication.getName()
+        );
+    }
+
+    // Resend delivery OTP
+    @PostMapping("/{id}/resend-delivery-otp")
+    public Order resendDeliveryOtp(
+            @PathVariable String id,
+            Authentication authentication) {
+
+        return orderService.resendDeliveryOtp(
+                id,
+                authentication.getName()
+        );
+    }
+    // Verify delivery OTP (Delivery Partner)
+    @PostMapping("/{id}/verify-delivery-otp")
+    public Order verifyDeliveryOtp(
+            @PathVariable String id,
+            @Valid @RequestBody VerifyDeliveryOtpRequest request,
+            Authentication authentication) {
+
+        return orderService.verifyDeliveryOtp(
+                id,
+                authentication.getName(),
+                request.getOtp()
         );
     }
 }

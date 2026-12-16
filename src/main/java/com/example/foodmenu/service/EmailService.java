@@ -314,4 +314,30 @@ public class EmailService {
                 "Delivery feedback email sent to: " + recipient
         );
     }
+    // Send delivery OTP to customer
+    public void sendDeliveryOtp(
+            String recipient,
+            String otp,
+            String orderId) {
+
+        SimpleMailMessage message = new SimpleMailMessage();
+
+        message.setFrom(senderEmail);
+        message.setTo(recipient);
+        message.setSubject("Your Delivery Verification OTP - Crave & Co.");
+
+        message.setText(
+                "Hello,\n\n"
+                        + "Your Crave & Co. order is on its way!\n\n"
+                        + "Your delivery verification OTP is: " + otp + "\n\n"
+                        + "Please share this OTP with the delivery partner "
+                        + "only when your order arrives.\n\n"
+                        + "This OTP is valid for 10 minutes.\n\n"
+                        + "Order ID: " + orderId + "\n\n"
+                        + "Thank you,\n"
+                        + "Team Crave & Co."
+        );
+
+        mailSender.send(message);
+    }
 }

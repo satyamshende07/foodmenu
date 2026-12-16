@@ -106,6 +106,54 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 );
             }
 
+
+// Customer-only private delivery OTP subscription
+            if (destination.startsWith("/user/queue/orders/")) {
+
+                String[] parts = destination.split("/", -1);
+
+                // Expected:
+                // /user/queue/orders/{orderId}/delivery-otp
+                boolean validOtpDestination =
+                        parts.length == 6
+                                && "".equals(parts[0])
+                                && "user".equals(parts[1])
+                                && "queue".equals(parts[2])
+                                && "orders".equals(parts[3])
+                                && !parts[4].isBlank()
+                                && "delivery-otp".equals(parts[5]);
+
+                if (!validOtpDestination) {
+                    throw new MessageDeliveryException(
+                            "Invalid delivery OTP subscription destination"
+                    );
+                }
+
+                if (accessor.getUser() == null) {
+                    throw new MessageDeliveryException(
+                            "Authentication required"
+                    );
+                }
+
+                String username = accessor.getUser().getName();
+
+                User user = userRepository.findByUsername(username)
+                        .orElseThrow(() ->
+                                new MessageDeliveryException("User not found"));
+
+                Order order = orderRepository.findById(parts[4])
+                        .orElseThrow(() ->
+                                new MessageDeliveryException("Order not found"));
+
+                // Only the customer who owns this order can receive its OTP
+                if (!user.getId().equals(order.getUserId())) {
+                    throw new MessageDeliveryException(
+                            "Only the customer who owns this order can receive its delivery OTP"
+                    );
+                }
+            }
+
+
             // Order and live location subscription authorization
             if (destination.startsWith("/topic/orders/")) {
 

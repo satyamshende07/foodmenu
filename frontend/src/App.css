@@ -7816,3 +7816,153 @@ footer p {
     font-size: 9px;
   }
 }
+
+
+/* FIX: My Addresses Form Alignment */
+
+.address-form {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.address-form h2 {
+  width: 100%;
+  margin-bottom: 10px;
+}
+
+.address-form > label {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  color: var(--premium-muted);
+  font-size: 14px;
+}
+
+.address-form > input:not([type="checkbox"]),
+.address-form > select {
+  display: block;
+  width: 100%;
+  min-height: 44px;
+}
+
+.address-form > button {
+  width: 100%;
+}
+
+.address-form > label:has(input[type="checkbox"]) {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.address-form > label:has(input[type="checkbox"]) input {
+  width: auto;
+}
+
+.address-form > button[type="submit"] {
+  margin-top: 10px;
+}
+
+
+/* =========================================
+   ADMIN ORDER MANAGEMENT TABLE - UPDATED
+========================================= */
+
+.admin-dashboard .admin-table-scroll {
+  display: block;
+  width: 100%;
+  max-width: 100%;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scrollbar-width: thin;
+  scrollbar-color: #80643b #211d19;
+}
+
+.admin-dashboard .admin-table-scroll table {
+  width: 100%;
+  min-width: 1250px;
+  table-layout: auto;
+  border-collapse: separate;
+  border-spacing: 0;
+}
+
+.admin-dashboard .admin-table-scroll th,
+.admin-dashboard .admin-table-scroll td {
+  padding: 16px 14px;
+  vertical-align: middle;
+}
+
+.admin-dashboard .admin-table-scroll th {
+  white-space: nowrap;
+}
+
+.admin-dashboard .admin-table-scroll td {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(1),
+.admin-dashboard .admin-table-scroll td:nth-child(1) {
+  min-width: 150px;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(2),
+.admin-dashboard .admin-table-scroll td:nth-child(2) {
+  min-width: 150px;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(3),
+.admin-dashboard .admin-table-scroll td:nth-child(3) {
+  min-width: 190px;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(4),
+.admin-dashboard .admin-table-scroll td:nth-child(4) {
+  min-width: 115px;
+  white-space: nowrap;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(5),
+.admin-dashboard .admin-table-scroll td:nth-child(5) {
+  min-width: 100px;
+  white-space: nowrap;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(6),
+.admin-dashboard .admin-table-scroll td:nth-child(6) {
+  min-width: 165px;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(7),
+.admin-dashboard .admin-table-scroll td:nth-child(7) {
+  min-width: 155px;
+}
+
+.admin-dashboard .admin-table-scroll th:nth-child(8),
+.admin-dashboard .admin-table-scroll td:nth-child(8) {
+  min-width: 165px;
+}
+
+.admin-dashboard .admin-table-scroll select {
+  width: 145px;
+  min-width: 145px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.admin-dashboard .admin-table-scroll button {
+  white-space: nowrap;
+}
+
+/* Responsive table scrolling */
+@media (max-width: 768px) {
+  .admin-dashboard .admin-table-scroll {
+    overflow-x: auto;
+  }
+
+  .admin-dashboard .admin-table-scroll table {
+    min-width: 1250px;
+  }
+}
+

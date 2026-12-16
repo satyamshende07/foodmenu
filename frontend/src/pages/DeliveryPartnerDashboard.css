@@ -1,202 +1,503 @@
+/* ==========================================
+   CRAVE & CO. - PROFESSIONAL DELIVERY DASHBOARD
+========================================== */
 
 .delivery-dashboard {
   min-height: 100vh;
-  padding: 55px 7%;
+  padding: 48px 6%;
   background: var(--premium-bg, #11100e);
   color: var(--premium-text, #f5f0e8);
+  box-sizing: border-box;
 }
 
-/* Dashboard heading */
+.delivery-dashboard-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 20px;
+  margin-bottom: 30px;
+}
 
 .delivery-dashboard h1 {
-  font-size: clamp(28px, 4vw, 42px);
-  font-weight: 700;
-  margin-bottom: 8px;
+  margin: 0 0 8px;
   color: var(--premium-text, #f5f0e8);
+  font-size: clamp(28px, 4vw, 40px);
   letter-spacing: -1px;
 }
 
-.delivery-dashboard > p {
-  font-size: 17px;
+.delivery-dashboard-header > div > p,
+.delivery-section-heading p {
+  margin: 0;
   color: var(--premium-muted, #b8afa3);
-  margin-bottom: 38px;
+  line-height: 1.6;
 }
-
-/* Main section */
-
-.delivery-dashboard .admin-section {
-  background: var(--premium-card, #1b1916);
-  border: 1px solid rgba(201, 169, 110, 0.35);
-  border-radius: 18px;
-  padding: 28px;
-  margin-top: 30px;
-  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
-}
-
-.delivery-dashboard .admin-section h2 {
-  color: var(--premium-gold, #c9a96e);
-  font-size: 25px;
-  margin-bottom: 22px;
-}
-
-/* Order card */
-
-.delivery-dashboard .admin-card {
-  background: #211d19;
-  border: 1px solid rgba(201, 169, 110, 0.45);
-  border-radius: 15px;
-  padding: 25px;
-  margin-top: 18px;
-  transition: transform 0.25s ease, box-shadow 0.25s ease;
-}
-
-.delivery-dashboard .admin-card:hover {
-  transform: translateY(-4px);
-  box-shadow: 0 12px 25px rgba(0, 0, 0, 0.3);
-}
-
-.delivery-dashboard .admin-card h3 {
-  color: var(--premium-gold, #c9a96e);
-  font-size: 21px;
-  margin-bottom: 16px;
-  overflow-wrap: anywhere;
-}
-
-.delivery-dashboard .admin-card p {
-  color: var(--premium-text, #f5f0e8);
-  font-size: 16px;
-  line-height: 1.7;
-  margin: 5px 0;
-}
-
-.delivery-dashboard .admin-card strong {
-  color: var(--premium-gold, #c9a96e);
-  font-weight: 600;
-}
-
-/* Buttons */
 
 .delivery-dashboard button {
+  border: 1px solid var(--premium-burgundy, #842d3a);
+  border-radius: 9px;
   background: var(--premium-burgundy, #842d3a);
   color: #fff;
-  border: 1px solid var(--premium-burgundy, #842d3a);
-  border-radius: 8px;
-  padding: 11px 20px;
+  padding: 11px 18px;
   font-size: 14px;
   font-weight: 600;
   cursor: pointer;
-  transition: all 0.25s ease;
+  transition: background .2s ease, transform .2s ease;
 }
 
 .delivery-dashboard button:hover:not(:disabled) {
   background: var(--premium-burgundy-hover, #a13b4a);
-  border-color: var(--premium-burgundy-hover, #a13b4a);
-  transform: translateY(-2px);
+  transform: translateY(-1px);
 }
 
 .delivery-dashboard button:disabled {
-  opacity: 0.55;
+  opacity: .5;
   cursor: not-allowed;
+  transform: none;
 }
 
-/* Refresh button */
-
-.delivery-dashboard .admin-section > button {
-  background: transparent;
-  color: var(--premium-gold, #c9a96e);
-  border: 1px solid var(--premium-gold, #c9a96e);
+.delivery-refresh-button {
+  background: transparent !important;
+  color: var(--premium-gold, #c9a96e) !important;
+  border-color: rgba(201, 169, 110, .55) !important;
 }
 
-.delivery-dashboard .admin-section > button:hover:not(:disabled) {
-  background: var(--premium-gold, #c9a96e);
-  color: #171411;
+.delivery-refresh-button:hover:not(:disabled) {
+  background: rgba(201, 169, 110, .12) !important;
 }
 
-/* Empty and loading messages */
+.delivery-summary-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  margin: 28px 0 38px;
+}
 
-.delivery-dashboard .admin-section > p {
+.delivery-summary-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 22px 24px;
+  border: 1px solid rgba(201, 169, 110, .22);
+  border-radius: 14px;
+  background: var(--premium-card, #1b1916);
+}
+
+.delivery-summary-label,
+.delivery-detail-label,
+.delivery-card-eyebrow {
   color: var(--premium-muted, #b8afa3);
-  font-size: 16px;
-  margin-top: 18px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .9px;
+  text-transform: uppercase;
 }
 
-/* Success message */
+.delivery-summary-card > strong {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 30px;
+  line-height: 1.2;
+}
 
-.delivery-dashboard .admin-card p:last-child {
+.delivery-summary-note {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 12px;
+}
+
+.delivery-orders-section {
+  padding: 28px;
+  border: 1px solid rgba(201, 169, 110, .22);
+  border-radius: 18px;
+  background: var(--premium-card, #1b1916);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, .16);
+}
+
+.delivery-section-heading {
+  margin-bottom: 22px;
+}
+
+.delivery-section-heading h2 {
+  margin: 0 0 7px;
+  color: var(--premium-gold, #c9a96e);
+  font-size: 24px;
+}
+
+.delivery-order-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 5px;
+  margin-bottom: 24px;
+  width: fit-content;
+  max-width: 100%;
+  border: 1px solid rgba(201, 169, 110, .2);
+  border-radius: 11px;
+  background: #171513;
+}
+
+.delivery-order-tabs button {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  padding: 10px 16px;
+  background: transparent;
+  border-color: transparent;
+  color: var(--premium-muted, #b8afa3);
+  white-space: nowrap;
+}
+
+.delivery-order-tabs button.active {
+  background: var(--premium-burgundy, #842d3a);
+  border-color: var(--premium-burgundy, #842d3a);
+  color: #fff;
+}
+
+.delivery-order-tabs button span {
+  display: inline-grid;
+  place-items: center;
+  min-width: 22px;
+  height: 22px;
+  padding: 0 5px;
+  border-radius: 20px;
+  background: rgba(255,255,255,.13);
+  font-size: 11px;
+}
+
+.delivery-orders {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
+  align-items: start;
+}
+
+.delivery-dashboard .delivery-order-card {
+  min-width: 0;
+  margin: 0;
+  padding: 22px;
+  border: 1px solid rgba(201, 169, 110, .23);
+  border-radius: 14px;
+  background: #211d19;
+  box-sizing: border-box;
+  transition: border-color .2s ease, box-shadow .2s ease;
+}
+
+.delivery-dashboard .delivery-order-card:hover {
+  border-color: rgba(201, 169, 110, .5);
+  box-shadow: 0 8px 22px rgba(0,0,0,.2);
+}
+
+.delivery-order-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 12px;
+  padding-bottom: 16px;
+  border-bottom: 1px solid rgba(201, 169, 110, .17);
+}
+
+.delivery-order-card-header h3 {
+  margin: 5px 0 0;
+  color: var(--premium-gold, #c9a96e);
+  font-size: 17px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-status-badge {
+  flex: 0 0 auto;
+  padding: 6px 10px;
+  border: 1px solid rgba(201,169,110,.3);
+  border-radius: 20px;
+  color: var(--premium-gold, #c9a96e);
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: .4px;
+}
+
+.delivery-status-badge.preparing {
+  color: #e8c47d;
+  background: rgba(232,196,125,.1);
+}
+
+.delivery-status-badge.out-for-delivery {
+  color: #8fc5e8;
+  background: rgba(90,160,210,.12);
+}
+
+.delivery-status-badge.delivered {
+  color: #8bd2a0;
+  background: rgba(80,170,110,.12);
+}
+
+.delivery-status-badge.cancelled {
+  color: #e89a9a;
+  background: rgba(190,70,70,.12);
+}
+
+.delivery-order-details {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 17px 14px;
+  padding: 18px 0;
+}
+
+.delivery-detail-group p,
+.delivery-food-item {
+  margin: 6px 0 0;
+  color: var(--premium-text, #f5f0e8);
+  font-size: 14px;
+  line-height: 1.5;
+  overflow-wrap: anywhere;
+}
+
+.delivery-address-detail {
+  grid-column: 1 / -1;
+}
+
+.delivery-food-section {
+  padding: 15px 0;
+  border-top: 1px solid rgba(201,169,110,.15);
+  border-bottom: 1px solid rgba(201,169,110,.15);
+}
+
+.delivery-food-item {
+  margin-top: 8px;
+}
+
+.delivery-payment-summary {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  padding: 17px 0 10px;
+}
+
+.delivery-payment-summary > div {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  min-width: 0;
+}
+
+.delivery-payment-summary strong {
+  color: var(--premium-text, #f5f0e8);
+  font-size: 13px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-order-date {
+  margin: 8px 0 0;
+  color: var(--premium-muted, #b8afa3);
+  font-size: 12px;
+}
+
+.delivery-actions {
+  display: flex;
+  flex-direction: column;
+  gap: 15px;
+  margin-top: 18px;
+  padding-top: 17px;
+  border-top: 1px solid rgba(201,169,110,.17);
+}
+
+.delivery-primary-action,
+.delivery-secondary-action {
+  min-height: 43px;
+}
+
+.delivery-secondary-action {
+  background: transparent !important;
+  color: var(--premium-gold, #c9a96e) !important;
+  border-color: rgba(201,169,110,.55) !important;
+}
+
+.tracking-controls,
+.delivery-otp-section {
+  margin: 0;
+  padding: 16px;
+  border: 1px solid rgba(201,169,110,.18);
+  border-radius: 11px;
+  background: rgba(255,255,255,.025);
+}
+
+.delivery-action-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.delivery-action-heading strong,
+.delivery-otp-section h4 {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 14px;
+}
+
+.delivery-tracking-state {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 11px;
+}
+
+.delivery-tracking-state.is-active {
+  color: #8bd2a0;
+}
+
+.tracking-controls button {
+  width: 100%;
+}
+
+.delivery-otp-section h4 {
+  margin: 0 0 8px;
+}
+
+.delivery-otp-section > p {
+  margin: 0 0 13px;
+  color: var(--premium-muted, #b8afa3);
+  font-size: 13px;
+  line-height: 1.5;
+}
+
+.delivery-otp-controls {
+  display: flex;
+  gap: 10px;
+}
+
+.delivery-otp-controls .delivery-otp-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 44px;
+  box-sizing: border-box;
+  padding: 0 12px;
+  border: 1px solid #66594b;
+  border-radius: 8px;
+  outline: none;
+  background: #171513;
+  color: #fff;
+  font: inherit;
+  letter-spacing: 3px;
+}
+
+.delivery-otp-controls .delivery-otp-input:focus {
+  border-color: var(--premium-gold, #c9a96e);
+}
+
+.delivery-otp-controls .delivery-otp-button {
+  min-width: 112px;
+  margin: 0;
+  padding: 0 14px;
+}
+
+.delivery-final-actions {
+  display: flex;
+  gap: 10px;
+}
+
+.delivery-final-actions > button {
+  flex: 1;
+}
+
+.delivery-otp-verified,
+.delivery-completed-note,
+.delivery-cancelled-note {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  padding: 13px 15px;
+  border-radius: 9px;
+  font-size: 13px;
+}
+
+.delivery-otp-verified,
+.delivery-completed-note {
+  color: #8bd2a0;
+  background: rgba(80,170,110,.1);
+  border: 1px solid rgba(80,170,110,.25);
+}
+
+.delivery-cancelled-note {
+  color: #e89a9a;
+  background: rgba(190,70,70,.1);
+  border: 1px solid rgba(190,70,70,.25);
+  margin-top: 14px;
+}
+
+.delivery-paid-note {
+  color: #8bd2a0;
+  font-size: 12px;
+}
+
+.delivery-empty-state {
+  padding: 48px 20px;
+  border: 1px dashed rgba(201,169,110,.3);
+  border-radius: 13px;
+  text-align: center;
+}
+
+.delivery-empty-state h3 {
+  margin: 0 0 8px;
   color: var(--premium-gold, #c9a96e);
 }
 
-/* Responsive design */
+.delivery-empty-state p {
+  margin: 0;
+  color: var(--premium-muted, #b8afa3);
+  font-size: 14px;
+}
 
-@media (max-width: 768px) {
+@media (max-width: 1000px) {
+  .delivery-orders {
+    grid-template-columns: 1fr;
+  }
+}
+
+@media (max-width: 650px) {
   .delivery-dashboard {
-    padding: 35px 5%;
+    padding: 28px 16px;
   }
 
-  .delivery-dashboard .admin-section {
+  .delivery-dashboard-header {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .delivery-summary-grid {
+    grid-template-columns: 1fr;
+    gap: 11px;
+    margin: 22px 0 28px;
+  }
+
+  .delivery-summary-card {
+    padding: 17px 19px;
+  }
+
+  .delivery-orders-section {
     padding: 18px;
   }
 
-  .delivery-dashboard .admin-card {
-    padding: 18px;
-  }
-
-  .delivery-dashboard .admin-section h2 {
-    font-size: 21px;
-  }
-
-  .delivery-dashboard .admin-card h3 {
-    font-size: 18px;
-  }
-
-  .delivery-dashboard .admin-card p {
-    font-size: 14px;
-    overflow-wrap: anywhere;
-  }
-
-  .delivery-dashboard button {
+  .delivery-order-tabs {
     width: 100%;
-    margin-top: 8px;
   }
-}
 
-/* Delivery partner order action buttons */
-.delivery-orders .admin-card > button {
-    margin: 8px 10px 8px 0;
-    padding: 12px 22px;
-    border-radius: 10px;
-    cursor: pointer;
-    font-weight: 600;
-    transition: all 0.3s ease;
-}
+  .delivery-order-tabs button {
+    flex: 1;
+    justify-content: center;
+    padding: 10px 8px;
+    font-size: 12px;
+  }
 
-/* Button hover effect */
-.delivery-orders .admin-card > button:hover {
-    transform: translateY(-2px);
-    filter: brightness(1.15);
-}
+  .delivery-dashboard .delivery-order-card {
+    padding: 17px;
+  }
 
-/* Disabled button */
-.delivery-orders .admin-card > button:disabled {
-    opacity: 0.6;
-    cursor: not-allowed;
-    transform: none;
-}
+  .delivery-payment-summary {
+    grid-template-columns: 1fr 1fr;
+  }
 
-/* GPS tracking section */
-.tracking-controls {
-    margin: 15px 0;
-}
+  .delivery-otp-controls,
+  .delivery-final-actions {
+    flex-direction: column;
+  }
 
-.tracking-controls p {
-    margin-top: 10px;
-    font-size: 15px;
-}
-
-/* Responsive button spacing */
-@media (max-width: 600px) {
-    .delivery-orders .admin-card > button {
-        margin: 6px 6px 6px 0;
-        padding: 10px 14px;
-    }
+  .delivery-otp-controls .delivery-otp-button,
+  .delivery-final-actions > button {
+    width: 100%;
+  }
 }

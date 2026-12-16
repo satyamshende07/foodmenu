@@ -1,4 +1,3 @@
-
 package com.example.foodmenu.service;
 
 import com.example.foodmenu.dto.OrderTrackingDTO;
@@ -7,16 +6,18 @@ import com.example.foodmenu.entity.User;
 import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.UserRepository;
 import com.example.foodmenu.entity.OrderStatusHistory;
+import com.example.foodmenu.dto.DeliveryOtpEvent;
 import java.util.ArrayList;
+import java.util.List;
+import java.util.Set;
+import java.security.SecureRandom;
+import java.time.LocalDateTime;
 
 import org.springframework.http.HttpStatus;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
-
-import java.time.LocalDateTime;
-import java.util.List;
-import java.util.Set;
 
 @Service
 public class OrderService {
@@ -25,17 +26,22 @@ public class OrderService {
     private final UserRepository userRepository;
     private final EmailService emailService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final PasswordEncoder passwordEncoder;
+
+    private final SecureRandom secureRandom = new SecureRandom();
 
     public OrderService(
             OrderRepository orderRepository,
             UserRepository userRepository,
             EmailService emailService,
-            SimpMessagingTemplate messagingTemplate) {
+            SimpMessagingTemplate messagingTemplate,
+            PasswordEncoder passwordEncoder) {
 
         this.orderRepository = orderRepository;
         this.userRepository = userRepository;
         this.emailService = emailService;
         this.messagingTemplate = messagingTemplate;
+        this.passwordEncoder = passwordEncoder;
     }
 
     // Place a new order and send confirmation email
@@ -64,13 +70,11 @@ public class OrderService {
 
         // Send confirmation email
         if (user.getEmail() != null && !user.getEmail().isBlank()) {
-
             try {
                 emailService.sendOrderConfirmation(
                         user.getEmail(),
                         savedOrder
                 );
-
             } catch (Exception e) {
                 System.err.println(
                         "Order email could not be sent: "
@@ -84,7 +88,6 @@ public class OrderService {
 
     // Get all orders (Admin)
     public List<Order> getAllOrders() {
-
         return orderRepository.findAll();
     }
 
@@ -119,7 +122,6 @@ public class OrderService {
 
         // Verify order ownership
         if (!order.getUserId().equals(user.getId())) {
-
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You cannot track another user's order"
@@ -146,7 +148,6 @@ public class OrderService {
 
         // Verify order ownership
         if (!order.getUserId().equals(user.getId())) {
-
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "You cannot cancel another user's order"
@@ -199,6 +200,16 @@ public class OrderService {
                         "Order not found"
                 ));
 
+        // Prevent admin from bypassing delivery OTP verification
+        if ("DELIVERED".equals(status)
+                && !Boolean.TRUE.equals(order.getDeliveryOtpVerified())) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Delivery OTP must be verified before completing the order"
+            );
+        }
+
         recordStatusChange(order, status);
 
         // Save updated order
@@ -221,14 +232,12 @@ public class OrderService {
             String orderId,
             String deliveryPartnerId) {
 
-        // Find the order
         Order order = orderRepository.findById(orderId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
                         "Order not found"
                 ));
 
-        // Find the delivery partner
         User partner = userRepository.findById(deliveryPartnerId)
                 .orElseThrow(() -> new ResponseStatusException(
                         HttpStatus.NOT_FOUND,
@@ -237,7 +246,6 @@ public class OrderService {
 
         // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Selected user is not a delivery partner"
@@ -272,7 +280,6 @@ public class OrderService {
                     && !partner.getEmail().isBlank()) {
 
                 try {
-
                     emailService.sendDeliveryAssignmentNotification(
                             partner.getEmail(),
                             savedOrder,
@@ -285,7 +292,6 @@ public class OrderService {
                     );
 
                 } catch (Exception e) {
-
                     System.err.println(
                             "Delivery assignment email could not be sent: "
                                     + e.getMessage()
@@ -293,7 +299,6 @@ public class OrderService {
                 }
 
             } else {
-
                 System.err.println(
                         "Delivery partner does not have a registered email."
                 );
@@ -313,6 +318,61 @@ public class OrderService {
         return savedOrder;
     }
 
+    // Generate and send delivery OTP to customer
+    private void generateAndSendDeliveryOtp(Order order) {
+
+        User customer = userRepository.findById(order.getUserId())
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Customer not found"
+                ));
+
+        if (customer.getEmail() == null || customer.getEmail().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Customer email is not available"
+            );
+        }
+
+        // Generate a six-digit OTP
+        int otpNumber = 100000 + secureRandom.nextInt(900000);
+        String otp = String.valueOf(otpNumber);
+
+        // Store only the hashed OTP
+        order.setDeliveryOtpHash(passwordEncoder.encode(otp));
+
+        // OTP expires after 10 minutes
+        LocalDateTime expiryTime = LocalDateTime.now().plusMinutes(10);
+
+        order.setDeliveryOtpExpiresAt(expiryTime);
+        order.setDeliveryOtpLastSentAt(LocalDateTime.now());
+        order.setDeliveryOtpVerified(false);
+
+        // Save the OTP details
+        orderRepository.save(order);
+
+        // Send the same OTP through email
+        emailService.sendDeliveryOtp(
+                customer.getEmail(),
+                otp,
+                order.getId()
+        );
+
+        // Send OTP privately to the customer's WebSocket session
+        DeliveryOtpEvent event = new DeliveryOtpEvent(
+                order.getId(),
+                otp,
+                expiryTime,
+                "Your delivery OTP is ready. Share it with the delivery partner."
+        );
+
+        messagingTemplate.convertAndSendToUser(
+                customer.getUsername(),
+                "/queue/orders/" + order.getId() + "/delivery-otp",
+                event
+        );
+    }
+
     // Get orders assigned to the logged-in delivery partner
     public List<Order> getMyAssignedOrders(String username) {
 
@@ -324,7 +384,6 @@ public class OrderService {
 
         // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
-
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only delivery partners can access assigned orders"
@@ -346,6 +405,9 @@ public class OrderService {
                         "Delivery partner not found"
                 ));
 
+
+
+        // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
 
             throw new ResponseStatusException(
@@ -396,7 +458,18 @@ public class OrderService {
                     "Only out-for-delivery orders can be marked delivered"
             );
         }
+        // OTP verification is required before delivery completion
+        if ("DELIVERED".equals(status)
+                && !Boolean.TRUE.equals(order.getDeliveryOtpVerified())) {
 
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Delivery OTP must be verified before completing the order"
+            );
+        }
+
+
+        // Record status change with timestamp
         recordStatusChange(order, status);
 
         // Save updated order
@@ -414,6 +487,219 @@ public class OrderService {
         return savedOrder;
     }
 
+    // Generate OTP when the delivery partner reaches the customer
+    public Order reachedCustomer(String orderId, String username) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can request a delivery OTP"
+            );
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to you"
+            );
+        }
+
+        if (!"OUT_FOR_DELIVERY".equals(order.getOrderStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order must be out for delivery first"
+            );
+        }
+
+        if (Boolean.TRUE.equals(order.getDeliveryCustomerReached())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Customer arrival has already been recorded. Use Resend OTP if needed."
+            );
+        }
+
+        order.setDeliveryCustomerReached(true);
+
+        generateAndSendDeliveryOtp(order);
+
+        publishOrderUpdate(order);
+
+        return order;
+    }
+
+
+    // Resend a fresh OTP after the customer has been reached
+    public Order resendDeliveryOtp(String orderId, String username) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can resend a delivery OTP"
+            );
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to you"
+            );
+        }
+
+        if (!"OUT_FOR_DELIVERY".equals(order.getOrderStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order must be out for delivery"
+            );
+        }
+
+        if (!Boolean.TRUE.equals(order.getDeliveryCustomerReached())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please mark Reached Customer first"
+            );
+        }
+
+        if (Boolean.TRUE.equals(order.getDeliveryOtpVerified())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Delivery OTP has already been verified"
+            );
+        }
+
+        LocalDateTime now = LocalDateTime.now();
+
+        if (order.getDeliveryOtpLastSentAt() != null
+                && now.isBefore(order.getDeliveryOtpLastSentAt().plusSeconds(60))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.TOO_MANY_REQUESTS,
+                    "Please wait 60 seconds before requesting another OTP"
+            );
+        }
+
+        // Generate a fresh OTP. The previous OTP becomes invalid.
+        generateAndSendDeliveryOtp(order);
+
+        return order;
+    }
+
+
+    // Verify delivery OTP (Delivery Partner)
+    public Order verifyDeliveryOtp(
+            String orderId,
+            String username,
+            String otp) {
+
+        User partner = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Delivery partner not found"
+                ));
+
+        // Verify delivery partner role
+        if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can verify delivery OTP"
+            );
+        }
+
+        Order order = orderRepository.findById(orderId)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Order not found"
+                ));
+
+        // Verify order assignment
+        if (!partner.getId().equals(order.getDeliveryPartnerId())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "This order is not assigned to you"
+            );
+        }
+
+        // OTP can only be verified while the order is out for delivery
+        if (!"OUT_FOR_DELIVERY".equals(order.getOrderStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "OTP can only be verified for out-for-delivery orders"
+            );
+        }
+
+        if (Boolean.TRUE.equals(order.getDeliveryOtpVerified())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Delivery OTP has already been verified"
+            );
+        }
+
+        if (otp == null || !otp.matches("\\d{6}")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please enter a valid six-digit OTP"
+            );
+        }
+
+        if (order.getDeliveryOtpHash() == null
+                || order.getDeliveryOtpHash().isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Delivery OTP is not available. Please request a new OTP"
+            );
+        }
+
+        if (order.getDeliveryOtpExpiresAt() == null
+                || LocalDateTime.now().isAfter(order.getDeliveryOtpExpiresAt())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Delivery OTP has expired"
+            );
+        }
+
+        if (!passwordEncoder.matches(otp, order.getDeliveryOtpHash())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid delivery OTP"
+            );
+        }
+
+        // Mark OTP as verified and remove the stored hash/expiry
+        order.setDeliveryOtpVerified(true);
+        order.setDeliveryOtpHash(null);
+        order.setDeliveryOtpExpiresAt(null);
+
+        Order savedOrder = orderRepository.save(order);
+
+        // Notify customer tracking clients that OTP verification succeeded
+        publishOrderUpdate(savedOrder);
+
+        return savedOrder;
+    }
+
     // Mark COD order as paid (Delivery Partner)
     public Order markOrderAsPaid(String orderId, String username) {
 
@@ -425,7 +711,6 @@ public class OrderService {
 
         // Verify delivery partner role
         if (!"DELIVERY_PARTNER".equals(partner.getRole())) {
-
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only delivery partners can mark orders as paid"
@@ -440,7 +725,6 @@ public class OrderService {
 
         // Verify order assignment
         if (!partner.getId().equals(order.getDeliveryPartnerId())) {
-
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "This order is not assigned to you"
@@ -449,7 +733,6 @@ public class OrderService {
 
         // Only Cash on Delivery orders can be marked paid here
         if (!"COD".equals(order.getPaymentMethod())) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "Only Cash on Delivery orders can be marked paid"
@@ -468,7 +751,6 @@ public class OrderService {
 
         // Prevent duplicate payment confirmation
         if ("PAID".equals(order.getPaymentStatus())) {
-
             throw new ResponseStatusException(
                     HttpStatus.BAD_REQUEST,
                     "This order is already marked as paid"
@@ -524,7 +806,6 @@ public class OrderService {
                 "/topic/orders/" + order.getId();
 
         try {
-
             messagingTemplate.convertAndSend(
                     destination,
                     trackingUpdate
@@ -540,7 +821,6 @@ public class OrderService {
             );
 
         } catch (Exception e) {
-
             System.err.println(
                     "WebSocket notification could not be sent: "
                             + e.getMessage()
@@ -633,3 +913,5 @@ public class OrderService {
         }
     }
 }
+
+

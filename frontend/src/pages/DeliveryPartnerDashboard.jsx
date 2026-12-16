@@ -9,8 +9,9 @@ function DeliveryPartnerDashboard() {
   const [error, setError] = useState("");
   const [updatingOrder, setUpdatingOrder] = useState({});
   const [trackingOrders, setTrackingOrders] = useState({});
+  const [deliveryOtps, setDeliveryOtps] = useState({});
+  const [activeTab, setActiveTab] = useState("active");
 
-  // Stores browser GPS watch IDs for each order
   const watchIds = useRef({});
 
   // Fetch orders assigned to the logged-in delivery partner
@@ -39,7 +40,6 @@ function DeliveryPartnerDashboard() {
   useEffect(() => {
     fetchAssignedOrders();
 
-    // Stop all GPS watches when dashboard is unmounted
     return () => {
       Object.values(watchIds.current).forEach((watchId) => {
         navigator.geolocation.clearWatch(watchId);
@@ -147,7 +147,6 @@ function DeliveryPartnerDashboard() {
         )
       );
 
-      // Stop tracking after successful delivery
       if (newStatus === "DELIVERED") {
         stopTracking(orderId);
       }
@@ -155,7 +154,7 @@ function DeliveryPartnerDashboard() {
       alert(
         newStatus === "DELIVERED"
           ? "Order marked as delivered!"
-          : "Order marked out for delivery!"
+          : "Order marked out for delivery! Live delivery tracking can now begin. OTP will be generated when you reach the customer."
       );
     } catch (error) {
       console.error("Failed to update delivery status:", error);
@@ -163,6 +162,112 @@ function DeliveryPartnerDashboard() {
       alert(
         error.response?.data?.message ||
         "Unable to update delivery status."
+      );
+    } finally {
+      setUpdatingOrder((previous) => ({
+        ...previous,
+        [orderId]: false,
+      }));
+    }
+  };
+
+  // Generate an OTP only after the delivery partner reaches the customer.
+  const handleReachedCustomer = async (orderId) => {
+    const confirmed = window.confirm(
+      "Have you reached the customer? This will generate and send a delivery OTP."
+    );
+    if (!confirmed) return;
+
+    try {
+      setUpdatingOrder((previous) => ({ ...previous, [orderId]: true }));
+      const response = await api.post(`/orders/${orderId}/reached-customer`);
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId ? response.data : order
+        )
+      );
+      alert("Customer reached. A new delivery OTP has been sent to the customer.");
+    } catch (error) {
+      console.error("Failed to generate delivery OTP:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to generate the delivery OTP. Please try again."
+      );
+    } finally {
+      setUpdatingOrder((previous) => ({ ...previous, [orderId]: false }));
+    }
+  };
+
+  // The backend enforces the 60-second cooldown and invalidates the old OTP.
+  const handleResendDeliveryOtp = async (orderId) => {
+    try {
+      setUpdatingOrder((previous) => ({ ...previous, [orderId]: true }));
+      const response = await api.post(`/orders/${orderId}/resend-delivery-otp`);
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId ? response.data : order
+        )
+      );
+      alert("A new delivery OTP has been sent. The previous OTP is no longer valid.");
+    } catch (error) {
+      console.error("Failed to resend delivery OTP:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to resend the OTP. Please wait before trying again."
+      );
+    } finally {
+      setUpdatingOrder((previous) => ({ ...previous, [orderId]: false }));
+    }
+  };
+
+  // Handle OTP input
+  const handleOtpChange = (orderId, value) => {
+    const numericValue = value.replace(/\D/g, "").slice(0, 6);
+
+    setDeliveryOtps((previous) => ({
+      ...previous,
+      [orderId]: numericValue,
+    }));
+  };
+
+  // Verify delivery OTP
+  const handleVerifyDeliveryOtp = async (orderId) => {
+    const otp = deliveryOtps[orderId] || "";
+
+    if (!/^[0-9]{6}$/.test(otp)) {
+      alert("Please enter a valid 6-digit OTP.");
+      return;
+    }
+
+    try {
+      setUpdatingOrder((previous) => ({
+        ...previous,
+        [orderId]: true,
+      }));
+
+      const response = await api.post(
+        `/orders/${orderId}/verify-delivery-otp`,
+        { otp }
+      );
+
+      setOrders((previousOrders) =>
+        previousOrders.map((order) =>
+          order.id === orderId ? response.data : order
+        )
+      );
+
+      setDeliveryOtps((previous) => ({
+        ...previous,
+        [orderId]: "",
+      }));
+
+      alert("Delivery OTP verified successfully! You can now mark the order as delivered.");
+    } catch (error) {
+      console.error("OTP verification failed:", error);
+
+      alert(
+        error.response?.data?.message ||
+        "Invalid or expired OTP. Please try again."
       );
     } finally {
       setUpdatingOrder((previous) => ({
@@ -214,6 +319,17 @@ function DeliveryPartnerDashboard() {
     }
   };
 
+  const activeOrders = orders.filter((order) =>
+    ["PREPARING", "OUT_FOR_DELIVERY"].includes(order.orderStatus)
+  );
+
+  const pastOrders = orders.filter((order) =>
+    ["DELIVERED", "CANCELLED"].includes(order.orderStatus)
+  );
+
+  const visibleOrders =
+    activeTab === "active" ? activeOrders : pastOrders;
+
   if (loading) {
     return (
       <div className="delivery-dashboard">
@@ -237,176 +353,310 @@ function DeliveryPartnerDashboard() {
 
   return (
     <div className="delivery-dashboard">
-      <h1>Delivery Partner Dashboard</h1>
-
-      <p>Welcome to Crave & Co. Delivery Team</p>
-
-      <div className="admin-section">
-        <h2>My Assigned Orders ({orders.length})</h2>
-
-        <button onClick={fetchAssignedOrders}>
+      <div className="delivery-dashboard-header">
+        <div>
+          <h1>Delivery Dashboard</h1>
+          <p>Manage your assigned deliveries with Crave &amp; Co.</p>
+        </div>
+        <button
+          className="delivery-refresh-button"
+          type="button"
+          onClick={fetchAssignedOrders}
+          disabled={loading}
+        >
           Refresh Orders
         </button>
+      </div>
 
-        {orders.length === 0 ? (
-          <p>No orders have been assigned to you yet.</p>
+      <div className="delivery-summary-grid">
+        <div className="delivery-summary-card">
+          <span className="delivery-summary-label">Total Assigned</span>
+          <strong>{orders.length}</strong>
+          <span className="delivery-summary-note">All assigned orders</span>
+        </div>
+        <div className="delivery-summary-card">
+          <span className="delivery-summary-label">Active Orders</span>
+          <strong>{activeOrders.length}</strong>
+          <span className="delivery-summary-note">Need your attention</span>
+        </div>
+        <div className="delivery-summary-card">
+          <span className="delivery-summary-label">Completed Orders</span>
+          <strong>{pastOrders.filter((order) => order.orderStatus === "DELIVERED").length}</strong>
+          <span className="delivery-summary-note">Successfully delivered</span>
+        </div>
+      </div>
+
+      <section className="delivery-orders-section">
+        <div className="delivery-section-heading">
+          <div>
+            <h2>My Orders</h2>
+            <p>Switch between your current deliveries and order history.</p>
+          </div>
+        </div>
+
+        <div className="delivery-order-tabs" role="tablist" aria-label="Order categories">
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "active"}
+            className={activeTab === "active" ? "active" : ""}
+            onClick={() => setActiveTab("active")}
+          >
+            Active Orders <span>{activeOrders.length}</span>
+          </button>
+          <button
+            type="button"
+            role="tab"
+            aria-selected={activeTab === "past"}
+            className={activeTab === "past" ? "active" : ""}
+            onClick={() => setActiveTab("past")}
+          >
+            Past Orders <span>{pastOrders.length}</span>
+          </button>
+        </div>
+
+        {visibleOrders.length === 0 ? (
+          <div className="delivery-empty-state">
+            <h3>{activeTab === "active" ? "No active orders" : "No past orders yet"}</h3>
+            <p>
+              {activeTab === "active"
+                ? "New assigned deliveries will appear here."
+                : "Your completed and cancelled deliveries will appear here."}
+            </p>
+          </div>
         ) : (
           <div className="delivery-orders">
+            {visibleOrders.map((order) => (
+              <div className="admin-card delivery-order-card" key={order.id}>
+                <div className="delivery-order-card-header">
+                  <div>
+                    <span className="delivery-card-eyebrow">ORDER</span>
+                    <h3>#{order.id}</h3>
+                  </div>
+                  <span
+                    className={`delivery-status-badge ${String(order.orderStatus || "").toLowerCase().replaceAll("_", "-")}`}
+                  >
+                    {String(order.orderStatus || "").replaceAll("_", " ")}
+                  </span>
+                </div>
 
-            {orders.map((order) => (
-              <div className="admin-card" key={order.id}>
+                <div className="delivery-order-details">
+                  <div className="delivery-detail-group">
+                    <span className="delivery-detail-label">Customer</span>
+                    <p>{order.customerName || "N/A"}</p>
+                  </div>
+                  <div className="delivery-detail-group">
+                    <span className="delivery-detail-label">Mobile</span>
+                    <p>{order.mobileNumber || "N/A"}</p>
+                  </div>
+                  <div className="delivery-detail-group delivery-address-detail">
+                    <span className="delivery-detail-label">Delivery Address</span>
+                    <p>{order.address || "N/A"}</p>
+                  </div>
+                </div>
 
-                <h3>Order #{order.id}</h3>
+                <div className="delivery-food-section">
+                  <span className="delivery-detail-label">Food Items</span>
+                  {order.items?.map((item, index) => (
+                    <p className="delivery-food-item" key={index}>
+                      <span>{item.foodName} × {item.quantity}</span>
+                    </p>
+                  ))}
+                </div>
 
-                <p>
-                  <strong>Customer:</strong>{" "}
-                  {order.customerName}
-                </p>
-
-                <p>
-                  <strong>Mobile:</strong>{" "}
-                  {order.mobileNumber}
-                </p>
-
-                <p>
-                  <strong>Delivery Address:</strong>{" "}
-                  {order.address || "N/A"}
-                </p>
-
-                <p>
-                  <strong>Food Items:</strong>
-                </p>
-
-                {order.items?.map((item, index) => (
-                  <p key={index}>
-                    {item.foodName} × {item.quantity}
-                  </p>
-                ))}
-
-                <p>
-                  <strong>Total Amount:</strong>{" "}
-                  ₹{order.totalAmount}
-                </p>
-
-                <p>
-                  <strong>Payment Method:</strong>{" "}
-                  {order.paymentMethod || "N/A"}
-                </p>
-
-                <p>
-                  <strong>Payment Status:</strong>{" "}
-                  {order.paymentStatus || "PENDING"}
-                </p>
-
-                <p>
-                  <strong>Order Status:</strong>{" "}
-                  {order.orderStatus}
-                </p>
+                <div className="delivery-payment-summary">
+                  <div>
+                    <span className="delivery-detail-label">Order Total</span>
+                    <strong>₹{order.totalAmount}</strong>
+                  </div>
+                  <div>
+                    <span className="delivery-detail-label">Payment Method</span>
+                    <strong>{order.paymentMethod || "N/A"}</strong>
+                  </div>
+                  <div>
+                    <span className="delivery-detail-label">Payment Status</span>
+                    <strong>{order.paymentStatus || "PENDING"}</strong>
+                  </div>
+                </div>
 
                 {order.orderDate && (
-                  <p>
-                    <strong>Order Date:</strong>{" "}
-                    {new Date(order.orderDate).toLocaleString()}
+                  <p className="delivery-order-date">
+                    Order Date: {new Date(order.orderDate).toLocaleString()}
                   </p>
                 )}
 
-                {order.orderStatus === "PREPARING" && (
-                  <button
-                    disabled={updatingOrder[order.id]}
-                    onClick={() =>
-                      handleDeliveryStatus(
-                        order.id,
-                        "OUT_FOR_DELIVERY"
-                      )
-                    }
-                  >
-                    {updatingOrder[order.id]
-                      ? "Updating..."
-                      : "Out for Delivery"}
-                  </button>
-                )}
+                {activeTab === "active" && (
+                  <div className="delivery-actions">
+                    {order.orderStatus === "PREPARING" && (
+                      <button
+                        className="delivery-primary-action"
+                        disabled={updatingOrder[order.id]}
+                        onClick={() =>
+                          handleDeliveryStatus(order.id, "OUT_FOR_DELIVERY")
+                        }
+                      >
+                        {updatingOrder[order.id] ? "Updating..." : "Out for Delivery"}
+                      </button>
+                    )}
 
-                {order.orderStatus === "OUT_FOR_DELIVERY" && (
-                  <>
-                    <div className="tracking-controls">
+                    {order.orderStatus === "OUT_FOR_DELIVERY" && (
+                      <>
+                        <div className="tracking-controls">
+                          <div className="delivery-action-heading">
+                            <strong>Live GPS Tracking</strong>
+                            <span className={`delivery-tracking-state ${trackingOrders[order.id] ? "is-active" : ""}`}>
+                              {trackingOrders[order.id] ? "Tracking active" : "Not tracking"}
+                            </span>
+                          </div>
+                          {!trackingOrders[order.id] ? (
+                            <button
+                              type="button"
+                              onClick={() => startTracking(order.id)}
+                            >
+                              Start Live Tracking
+                            </button>
+                          ) : (
+                            <button
+                              type="button"
+                              onClick={() => stopTracking(order.id)}
+                            >
+                              Stop Live Tracking
+                            </button>
+                          )}
+                        </div>
 
-                      {!trackingOrders[order.id] ? (
-                        <button
-                          onClick={() =>
-                            startTracking(order.id)
-                          }
-                        >
-                          Start Live Tracking
-                        </button>
-                      ) : (
-                        <button
-                          onClick={() =>
-                            stopTracking(order.id)
-                          }
-                        >
-                          Stop Live Tracking
-                        </button>
-                      )}
+                        {!order.deliveryCustomerReached ? (
+                          <div className="delivery-otp-section">
+                            <h4>Customer Arrival Confirmation</h4>
+                            <p>
+                              Generate the delivery OTP only after you have physically reached the customer.
+                              The customer will receive it by email and in their Crave &amp; Co. account.
+                            </p>
+                            <button
+                              className="delivery-primary-action"
+                              type="button"
+                              disabled={updatingOrder[order.id]}
+                              onClick={() => handleReachedCustomer(order.id)}
+                            >
+                              {updatingOrder[order.id] ? "Sending OTP..." : "Reached Customer"}
+                            </button>
+                          </div>
+                        ) : order.deliveryOtpVerified === true ? (
+                          <div className="delivery-otp-verified">
+                            <strong>OTP Verified</strong>
+                            <span>Delivery verification successful.</span>
+                          </div>
+                        ) : (
+                          <div className="delivery-otp-section">
+                            <h4>Delivery OTP Verification</h4>
+                            <p>
+                              Ask the customer for the six-digit OTP shown in their Crave &amp; Co. account
+                              or sent to their registered email.
+                            </p>
+                            <div className="delivery-otp-controls">
+                              <input
+                                className="delivery-otp-input"
+                                type="text"
+                                inputMode="numeric"
+                                autoComplete="one-time-code"
+                                maxLength={6}
+                                placeholder="Enter 6-digit OTP"
+                                value={deliveryOtps[order.id] || ""}
+                                onChange={(e) =>
+                                  handleOtpChange(order.id, e.target.value)
+                                }
+                                disabled={updatingOrder[order.id]}
+                              />
+                              <button
+                                className="delivery-otp-button"
+                                type="button"
+                                disabled={
+                                  updatingOrder[order.id] ||
+                                  (deliveryOtps[order.id] || "").length !== 6
+                                }
+                                onClick={() => handleVerifyDeliveryOtp(order.id)}
+                              >
+                                {updatingOrder[order.id] ? "Verifying..." : "Verify OTP"}
+                              </button>
+                            </div>
+                            <button
+                              className="delivery-secondary-action"
+                              type="button"
+                              disabled={updatingOrder[order.id]}
+                              onClick={() => handleResendDeliveryOtp(order.id)}
+                            >
+                              {updatingOrder[order.id] ? "Sending..." : "Resend OTP"}
+                            </button>
+                            <p className="delivery-order-date">
+                              Resending creates a new OTP and invalidates the previous one.
+                              A 60-second cooldown is enforced by the server.
+                            </p>
+                          </div>
+                        )}
 
-                      <p>
-                        Tracking Status:{" "}
-                        {trackingOrders[order.id]
-                          ? "GPS tracking active"
-                          : "Not tracking"}
-                      </p>
+                        <div className="delivery-final-actions">
+                          <button
+                            className="delivery-primary-action"
+                            disabled={
+                              updatingOrder[order.id] ||
+                              order.deliveryOtpVerified !== true
+                            }
+                            onClick={() =>
+                              handleDeliveryStatus(order.id, "DELIVERED")
+                            }
+                          >
+                            {updatingOrder[order.id] ? "Updating..." : "Mark as Delivered"}
+                          </button>
 
-                    </div>
-
-                    <button
-                      disabled={updatingOrder[order.id]}
-                      onClick={() =>
-                        handleDeliveryStatus(
-                          order.id,
-                          "DELIVERED"
-                        )
-                      }
-                    >
-                      {updatingOrder[order.id]
-                        ? "Updating..."
-                        : "Mark as Delivered"}
-                    </button>
-                  </>
+                          {order.paymentMethod === "COD" &&
+                            order.paymentStatus !== "PAID" && (
+                              <button
+                                className="delivery-secondary-action"
+                                disabled={updatingOrder[order.id]}
+                                onClick={() => handleMarkAsPaid(order.id)}
+                              >
+                                {updatingOrder[order.id] ? "Updating Payment..." : "Mark as Paid"}
+                              </button>
+                            )}
+                        </div>
+                      </>
+                    )}
+                  </div>
                 )}
 
                 {order.orderStatus === "DELIVERED" && (
-                  <p>Order successfully delivered!</p>
+                  <div className="delivery-completed-note">
+                    <strong>Order successfully delivered</strong>
+                    {order.paymentStatus === "PAID" && <span>Payment completed</span>}
+                  </div>
                 )}
 
-                {/* Mark COD payment as paid */}
+                {order.orderStatus === "CANCELLED" && (
+                  <div className="delivery-cancelled-note">
+                    This order was cancelled.
+                  </div>
+                )}
+
                 {order.paymentMethod === "COD" &&
                   order.paymentStatus !== "PAID" &&
-                  ["OUT_FOR_DELIVERY", "DELIVERED"].includes(
-                    order.orderStatus
-                  ) && (
+                  order.orderStatus === "DELIVERED" && (
                     <button
+                      className="delivery-secondary-action"
                       disabled={updatingOrder[order.id]}
-                      onClick={() =>
-                        handleMarkAsPaid(order.id)
-                      }
+                      onClick={() => handleMarkAsPaid(order.id)}
                     >
-                      {updatingOrder[order.id]
-                        ? "Updating Payment..."
-                        : "Mark as Paid"}
+                      {updatingOrder[order.id] ? "Updating Payment..." : "Mark as Paid"}
                     </button>
                   )}
 
                 {order.paymentStatus === "PAID" && (
-                  <p>
-                    <strong>Payment:</strong> Paid successfully
-                  </p>
+                  <p className="delivery-paid-note">Payment: Paid successfully</p>
                 )}
-
               </div>
             ))}
-
           </div>
         )}
-      </div>
+      </section>
     </div>
   );
 }
