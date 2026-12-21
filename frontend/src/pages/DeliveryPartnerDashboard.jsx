@@ -15,6 +15,9 @@ function DeliveryPartnerDashboard() {
   const [availabilityLoading, setAvailabilityLoading] = useState(true);
   const [availabilityUpdating, setAvailabilityUpdating] = useState(false);
   const [availabilityError, setAvailabilityError] = useState("");
+  const [myRatings, setMyRatings] = useState([]);
+const [ratingsLoading, setRatingsLoading] = useState(true);
+const [ratingsError, setRatingsError] = useState("");
 
   const watchIds = useRef({});
 
@@ -60,6 +63,29 @@ function DeliveryPartnerDashboard() {
     }
   };
 
+  // Fetch ratings received by the logged-in delivery partner
+const fetchMyReceivedRatings = async () => {
+  try {
+    setRatingsLoading(true);
+    setRatingsError("");
+
+    const response = await api.get(
+      "/delivery-partner-ratings/received-ratings"
+    );
+
+    setMyRatings(response.data || []);
+  } catch (error) {
+    console.error("Failed to fetch delivery partner ratings:", error);
+
+    setRatingsError(
+      error.response?.data?.message ||
+      "Unable to load your customer ratings."
+    );
+  } finally {
+    setRatingsLoading(false);
+  }
+};
+
   // Switch Online/Offline and persist the status in MongoDB
   const handleAvailabilityToggle = async () => {
     const nextAvailability = !isAvailable;
@@ -86,6 +112,7 @@ function DeliveryPartnerDashboard() {
 
   useEffect(() => {
   fetchAvailability();
+    fetchMyReceivedRatings();
 
   return () => {
     Object.values(watchIds.current).forEach((watchId) => {
@@ -409,6 +436,34 @@ useEffect(() => {
     );
   }
 
+  const totalReviews = myRatings.length;
+  const ratingBreakdown = [5, 4, 3, 2, 1].map((star) => {
+  const count = myRatings.filter(
+    (item) => Number(item.rating) === star
+  ).length;
+
+  const percentage =
+    totalReviews > 0
+      ? (count / totalReviews) * 100
+      : 0;
+
+  return {
+    star,
+    count,
+    percentage,
+  };
+});
+
+const averageRating =
+  totalReviews > 0
+    ? (
+        myRatings.reduce(
+          (total, item) => total + Number(item.rating || 0),
+          0
+        ) / totalReviews
+      ).toFixed(1)
+    : "0.0";
+
   if (error) {
     return (
       <div className="delivery-dashboard">
@@ -486,6 +541,91 @@ useEffect(() => {
           </button>
         </div>
       )}
+
+      {/* Delivery Partner Performance */}
+<section className="delivery-performance-section">
+  <div className="delivery-section-heading">
+    <div>
+      <h2>My Performance</h2>
+      <p>See how customers rate your delivery service.</p>
+    </div>
+
+    <button
+      type="button"
+      className="delivery-refresh-button"
+      onClick={fetchMyReceivedRatings}
+      disabled={ratingsLoading}
+    >
+      {ratingsLoading ? "Loading..." : "Refresh Ratings"}
+    </button>
+  </div>
+
+  {ratingsError && (
+    <p className="delivery-rating-error">{ratingsError}</p>
+  )}
+
+  <div className="delivery-performance-grid">
+    <div className="delivery-performance-card">
+      <span>Average Rating</span>
+      <strong>⭐ {averageRating} / 5</strong>
+    </div>
+
+    <div className="delivery-performance-card">
+      <span>Total Reviews</span>
+      <strong>{totalReviews}</strong>
+    </div>
+  </div>
+
+  <div className="delivery-rating-breakdown">
+  <h3>Rating Breakdown</h3>
+
+  {ratingBreakdown.map((item) => (
+    <div className="delivery-rating-row" key={item.star}>
+      <span className="delivery-rating-star">
+        {item.star} ⭐
+      </span>
+
+      <div className="delivery-rating-bar">
+        <div
+          className="delivery-rating-fill"
+          style={{ width: `${item.percentage}%` }}
+        />
+      </div>
+
+      <span className="delivery-rating-count">
+        {item.count}
+      </span>
+    </div>
+  ))}
+</div>
+
+  <div className="delivery-reviews-container">
+    <h3>Customer Reviews</h3>
+
+    {ratingsLoading ? (
+      <p>Loading customer reviews...</p>
+    ) : myRatings.length === 0 ? (
+      <p>No customer reviews yet. Complete deliveries to receive ratings!</p>
+    ) : (
+      myRatings.map((item) => (
+        <div className="delivery-review-card" key={item.id}>
+          <div className="delivery-review-header">
+            <strong>⭐ {item.rating} / 5</strong>
+            <span>
+              {item.createdAt
+                ? new Date(item.createdAt).toLocaleDateString("en-IN")
+                : "N/A"}
+            </span>
+          </div>
+
+          <p>{item.message || "No written review provided."}</p>
+
+          <small>Order ID: {item.orderId}</small>
+        </div>
+      ))
+    )}
+  </div>
+</section>
 
       <div className="delivery-summary-grid">
         <div className="delivery-summary-card">

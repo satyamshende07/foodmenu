@@ -423,6 +423,28 @@ const handleFoodSubmit = async (e) => {
     setSuggestedTime("");
   };
 
+  // Calculate average rating and total reviews for each delivery partner
+const getPartnerRatingSummary = (partnerId) => {
+  const partnerRatings = deliveryPartnerRatings.filter(
+    (rating) => rating.deliveryPartnerId === partnerId
+  );
+
+  const totalReviews = partnerRatings.length;
+
+  const averageRating =
+    totalReviews > 0
+      ? partnerRatings.reduce(
+          (total, rating) => total + Number(rating.rating || 0),
+          0
+        ) / totalReviews
+      : 0;
+
+  return {
+    averageRating: averageRating.toFixed(1),
+    totalReviews,
+  };
+};
+
   if (loading) {
     return <h2>Loading dashboard...</h2>;
   }
@@ -739,26 +761,40 @@ const handleFoodSubmit = async (e) => {
               <table className="delivery-partner-table">
 
                 <thead>
-                  <tr>
-                    <th>Partner ID</th>
-                    <th>Username</th>
-                    <th>Role</th>
-                  </tr>
-                </thead>
+  <tr>
+    <th>Partner ID</th>
+    <th>Username</th>
+    <th>Role</th>
+    <th>Average Rating</th>
+    <th>Total Reviews</th>
+  </tr>
+</thead>
+<tbody>
+  {deliveryPartners.map((partner) => {
+    const { averageRating, totalReviews } =
+      getPartnerRatingSummary(partner.id);
 
-                <tbody>
-                  {deliveryPartners.map((partner) => (
-                    <tr key={partner.id}>
-                      <td>{partner.id}</td>
-                      <td>{partner.username}</td>
-                      <td>
-                        <span className="delivery-partner-role">
-                          {partner.role}
-                        </span>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
+    return (
+      <tr key={partner.id}>
+        <td>{partner.id}</td>
+
+        <td>{partner.username}</td>
+
+        <td>
+          <span className="delivery-partner-role">
+            {partner.role}
+          </span>
+        </td>
+
+        <td>
+          {totalReviews > 0 ? `⭐ ${averageRating} / 5` : "No ratings"}
+        </td>
+
+        <td>{totalReviews}</td>
+      </tr>
+    );
+  })}
+</tbody>
 
               </table>
 

@@ -688,3 +688,214 @@
 .delivery-availability-card.offline .delivery-availability-dot {
   background: #9ca3af;
 }
+
+
+
+/* ==========================================
+   DELIVERY PARTNER PERFORMANCE & RATINGS
+========================================== */
+
+.delivery-performance-section {
+  margin: 28px 0 38px;
+  padding: 28px;
+  border: 1px solid rgba(201, 169, 110, 0.22);
+  border-radius: 18px;
+  background: var(--premium-card, #1b1916);
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.16);
+}
+
+.delivery-performance-section .delivery-section-heading {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.delivery-performance-section .delivery-section-heading h2 {
+  margin: 0 0 7px;
+  color: var(--premium-gold, #c9a96e);
+  font-size: 24px;
+}
+
+.delivery-performance-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 18px;
+  margin: 20px 0 28px;
+}
+
+.delivery-performance-card {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 23px;
+  border: 1px solid rgba(201, 169, 110, 0.25);
+  border-radius: 14px;
+  background: #211d19;
+}
+
+.delivery-performance-card span {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.8px;
+  text-transform: uppercase;
+}
+
+.delivery-performance-card strong {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 29px;
+}
+
+.delivery-reviews-container {
+  padding-top: 22px;
+  border-top: 1px solid rgba(201, 169, 110, 0.18);
+}
+
+.delivery-reviews-container h3 {
+  margin: 0 0 18px;
+  color: var(--premium-text, #f5f0e8);
+  font-size: 19px;
+}
+
+.delivery-review-card {
+  padding: 17px 19px;
+  margin-bottom: 13px;
+  border: 1px solid rgba(201, 169, 110, 0.2);
+  border-radius: 12px;
+  background: #211d19;
+}
+
+.delivery-review-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+}
+
+.delivery-review-header strong {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 16px;
+}
+
+.delivery-review-header span {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 12px;
+}
+
+.delivery-review-card p {
+  margin: 13px 0;
+  color: var(--premium-text, #f5f0e8);
+  font-size: 14px;
+  line-height: 1.6;
+  overflow-wrap: anywhere;
+}
+
+.delivery-review-card small {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 12px;
+  overflow-wrap: anywhere;
+}
+
+.delivery-rating-error {
+  color: #e89a9a;
+  font-size: 13px;
+  margin: 12px 0;
+}
+
+/* Responsive performance section */
+@media (max-width: 650px) {
+  .delivery-performance-section {
+    padding: 18px;
+  }
+
+  .delivery-performance-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .delivery-performance-card {
+    padding: 18px;
+  }
+
+  .delivery-performance-card strong {
+    font-size: 25px;
+  }
+
+  .delivery-performance-section .delivery-section-heading {
+    align-items: flex-start;
+    flex-direction: column;
+  }
+
+  .delivery-performance-section .delivery-refresh-button {
+    width: 100%;
+  }
+}
+/* ==========================================
+   DELIVERY PARTNER RATING BREAKDOWN
+========================================== */
+
+.delivery-rating-breakdown {
+  margin: 25px 0;
+  padding: 22px;
+  border: 1px solid rgba(201, 169, 110, 0.2);
+  border-radius: 14px;
+  background: #211d19;
+}
+
+.delivery-rating-breakdown h3 {
+  margin: 0 0 20px;
+  color: var(--premium-text, #f5f0e8);
+  font-size: 18px;
+}
+
+.delivery-rating-row {
+  display: grid;
+  grid-template-columns: 55px 1fr 30px;
+  align-items: center;
+  gap: 14px;
+  margin-bottom: 15px;
+}
+
+.delivery-rating-row:last-child {
+  margin-bottom: 0;
+}
+
+.delivery-rating-star {
+  color: var(--premium-gold, #c9a96e);
+  font-size: 14px;
+  font-weight: 600;
+}
+
+.delivery-rating-bar {
+  height: 10px;
+  overflow: hidden;
+  border-radius: 10px;
+  background: #39332b;
+}
+
+.delivery-rating-fill {
+  height: 100%;
+  border-radius: 10px;
+  background: linear-gradient(90deg, #a98243, #e4c27e);
+  transition: width 0.4s ease;
+}
+
+.delivery-rating-count {
+  color: var(--premium-muted, #b8afa3);
+  font-size: 13px;
+  text-align: right;
+}
+
+@media (max-width: 500px) {
+  .delivery-rating-breakdown {
+    padding: 16px;
+  }
+
+  .delivery-rating-row {
+    grid-template-columns: 45px 1fr 25px;
+    gap: 9px;
+  }
+}

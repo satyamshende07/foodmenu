@@ -60,4 +60,16 @@ public class DeliveryPartnerRatingController {
                 )
         );
     }
+
+    // Get ratings received by the logged-in delivery partner
+    @GetMapping("/received-ratings")
+    public ResponseEntity<List<DeliveryPartnerRating>> getMyReceivedRatings(
+            Authentication authentication) {
+
+        return ResponseEntity.ok(
+                ratingService.getMyReceivedRatings(
+                        authentication.getName()
+                )
+        );
+    }
 }

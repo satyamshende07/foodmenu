@@ -137,4 +137,24 @@ public class DeliveryPartnerRatingService {
 
         return ratingRepository.findAllByUserId(user.getId());
     }
+
+    // Get ratings received by the logged-in delivery partner
+    public List<DeliveryPartnerRating> getMyReceivedRatings(String username) {
+
+        User user = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+
+        // Ensure only delivery partners can access this method
+        if (!"DELIVERY_PARTNER".equals(user.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only delivery partners can view received ratings"
+            );
+        }
+
+        return ratingRepository.findAllByDeliveryPartnerId(user.getId());
+    }
 }
