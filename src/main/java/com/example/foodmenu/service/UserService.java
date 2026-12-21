@@ -7,6 +7,8 @@ import com.example.foodmenu.repository.UserRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import com.example.foodmenu.dto.CreateDeliveryPartnerRequestDTO;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.util.List;
 
@@ -14,9 +16,14 @@ import java.util.List;
 public class UserService {
 
     private final UserRepository userRepository;
+    private final PasswordEncoder passwordEncoder;
 
-    public UserService(UserRepository userRepository) {
+    public UserService(
+            UserRepository userRepository,
+            PasswordEncoder passwordEncoder
+    ) {
         this.userRepository = userRepository;
+        this.passwordEncoder = passwordEncoder;
     }
 
     public List<UserProfileDTO> getAllUsers() {
@@ -28,6 +35,73 @@ public class UserService {
                         user.getRole()
                 ))
                 .toList();
+    }
+
+    // Create Support Agent (Admin)
+    public UserProfileDTO createSupportAgent(
+            CreateDeliveryPartnerRequestDTO request
+    ) {
+
+        String username = request.getUsername() == null
+                ? ""
+                : request.getUsername().trim();
+
+        String email = request.getEmail() == null
+                ? ""
+                : request.getEmail().trim().toLowerCase();
+
+        String password = request.getPassword();
+
+        if (username.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Username cannot be empty"
+            );
+        }
+
+        if (email.isBlank() ||
+                !email.matches("^[A-Za-z0-9+_.-]+@[A-Za-z0-9.-]+$")) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please enter a valid email address"
+            );
+        }
+
+        if (password == null || password.isBlank()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Password cannot be empty"
+            );
+        }
+
+        if (userRepository.existsByUsername(username)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Username already exists"
+            );
+        }
+
+        if (userRepository.existsByEmail(email)) {
+            throw new ResponseStatusException(
+                    HttpStatus.CONFLICT,
+                    "Email already registered"
+            );
+        }
+
+        User agent = new User();
+
+        agent.setUsername(username);
+        agent.setEmail(email);
+        agent.setPassword(passwordEncoder.encode(password));
+        agent.setRole("SUPPORT_AGENT");
+
+        User savedAgent = userRepository.save(agent);
+
+        return new UserProfileDTO(
+                savedAgent.getId(),
+                savedAgent.getUsername(),
+                savedAgent.getRole()
+        );
     }
 
     // Get delivery partner availability

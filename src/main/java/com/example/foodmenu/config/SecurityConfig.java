@@ -133,8 +133,11 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
 
                         // Users
-                        // Users
                         .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/users/support-agents"
+                        ).hasRole("ADMIN")
                         .requestMatchers("/users/availability/**").hasRole("DELIVERY_PARTNER")
                         .requestMatchers("/admin/delivery-partners/**").hasRole("ADMIN")
                         // Orders
@@ -169,6 +172,7 @@ public class SecurityConfig {
                         ).permitAll()
 
                         .requestMatchers("/ws", "/ws/**").permitAll()
+                        .requestMatchers("/support/agent/**").hasRole("SUPPORT_AGENT")
 
                         // Everything else requires authentication
                         .anyRequest().authenticated()

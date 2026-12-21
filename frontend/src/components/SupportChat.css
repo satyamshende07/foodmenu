@@ -1,0 +1,258 @@
+
+.support-chat-container {
+    position: fixed;
+    bottom: 25px;
+    right: 25px;
+    z-index: 9999;
+    font-family: inherit;
+}
+
+/* Floating Support Button */
+.support-floating-button {
+    width: 64px;
+    height: 64px;
+    border: 2px solid #d6b477;
+    border-radius: 50%;
+    background: #34231d;
+    color: #f5dfb5;
+    font-size: 29px;
+    cursor: pointer;
+    box-shadow: 0 6px 22px rgba(40, 25, 17, 0.3);
+    transition: all 0.25s ease;
+}
+
+.support-floating-button:hover {
+    background: #50352a;
+    transform: translateY(-4px);
+    box-shadow: 0 9px 25px rgba(40, 25, 17, 0.35);
+}
+
+/* Chat Window */
+.support-chat-window {
+    position: absolute;
+    bottom: 80px;
+    right: 0;
+    width: 360px;
+    height: 490px;
+    background: #fffaf2;
+    border-radius: 18px;
+    box-shadow: 0 12px 40px rgba(35, 23, 16, 0.25);
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    border: 1px solid #e5d3b5;
+}
+
+/* Header */
+.support-chat-header {
+    background: #34231d;
+    color: #fff8eb;
+    padding: 19px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 2px solid #c9a66b;
+}
+
+.support-chat-header h3 {
+    margin: 0 0 5px;
+    font-size: 17px;
+    font-weight: 700;
+    letter-spacing: 0.3px;
+}
+
+.support-chat-header span {
+    font-size: 12px;
+    color: #e0c69e;
+}
+
+.support-chat-header button {
+    border: none;
+    background: transparent;
+    color: #f5dfb5;
+    font-size: 21px;
+    cursor: pointer;
+}
+
+/* Messages */
+.support-chat-messages {
+    flex: 1;
+    padding: 16px;
+    overflow-y: auto;
+    background: #fffaf2;
+    display: flex;
+    flex-direction: column;
+    gap: 13px;
+}
+
+.support-welcome {
+    text-align: center;
+    margin: auto 0;
+    color: #59483d;
+}
+
+.support-welcome h4 {
+    font-size: 21px;
+    color: #9b713c;
+    margin-bottom: 8px;
+}
+
+.support-welcome p {
+    font-size: 13px;
+    line-height: 1.6;
+}
+
+/* Message Bubbles */
+.support-message {
+    max-width: 82%;
+    padding: 11px 14px;
+    border-radius: 14px;
+    overflow-wrap: anywhere;
+}
+
+.support-message p {
+    margin: 5px 0 0;
+    font-size: 13px;
+    line-height: 1.55;
+}
+
+.customer-message {
+    align-self: flex-end;
+    background: #594033;
+    color: #fff8ed;
+    border-bottom-right-radius: 3px;
+}
+
+.other-message {
+    align-self: flex-start;
+    background: #f0e7d8;
+    color: #3d3028;
+    border: 1px solid #e2d3bd;
+    border-bottom-left-radius: 3px;
+}
+
+.support-sender {
+    font-size: 10px;
+    font-weight: 700;
+    color: inherit;
+    opacity: 0.85;
+}
+
+.support-loading,
+.support-typing {
+    text-align: center;
+    color: #92734d;
+    font-size: 12px;
+    padding: 10px;
+}
+
+/* Error */
+.support-error {
+    padding: 9px 12px;
+    background: #fce9e4;
+    color: #a33d2d;
+    font-size: 12px;
+}
+
+/* Input */
+.support-chat-input {
+    display: flex;
+    padding: 13px;
+    gap: 9px;
+    background: #f7efe2;
+    border-top: 1px solid #e5d3b5;
+}
+
+.support-chat-input input {
+    flex: 1;
+    min-width: 0;
+    padding: 11px 14px;
+    border: 1px solid #d9c6a8;
+    border-radius: 22px;
+    outline: none;
+    background: #fffdf9;
+    color: #39291f;
+    font-size: 13px;
+}
+
+.support-chat-input input:focus {
+    border-color: #ad854c;
+    box-shadow: 0 0 0 2px rgba(173, 133, 76, 0.12);
+}
+
+.support-chat-input button {
+    border: none;
+    background: #9b713c;
+    color: white;
+    padding: 0 17px;
+    border-radius: 22px;
+    cursor: pointer;
+    font-weight: 600;
+    transition: background 0.2s ease;
+}
+
+.support-chat-input button:hover {
+    background: #79552e;
+}
+
+.support-chat-input button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Mobile */
+@media (max-width: 480px) {
+    .support-chat-container {
+        right: 12px;
+        bottom: 15px;
+    }
+
+    .support-chat-window {
+        width: calc(100vw - 24px);
+        height: min(490px, 75vh);
+        right: 0;
+        bottom: 75px;
+    }
+
+    .support-floating-button {
+        width: 56px;
+        height: 56px;
+    }
+}
+
+.support-logo {
+    width: 38px;
+    height: 38px;
+    color: #e5c58b;
+    vertical-align: middle;
+}
+
+/* Premium Golden Glow Animation */
+.support-floating-button {
+    animation: supportGlow 3s ease-in-out infinite;
+}
+
+.support-floating-button:hover {
+    transform: translateY(-4px) scale(1.07);
+    box-shadow:
+        0 0 12px rgba(229, 197, 139, 0.5),
+        0 8px 25px rgba(40, 25, 17, 0.35);
+}
+
+@keyframes supportGlow {
+    0%, 100% {
+        box-shadow: 0 5px 20px rgba(40, 25, 17, 0.3);
+    }
+
+    50% {
+        box-shadow:
+            0 0 15px rgba(229, 197, 139, 0.45),
+            0 5px 25px rgba(40, 25, 17, 0.3);
+    }
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .support-floating-button {
+        animation: none;
+    }
+}

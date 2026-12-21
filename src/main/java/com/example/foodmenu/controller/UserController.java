@@ -5,6 +5,9 @@ import com.example.foodmenu.dto.UserProfileDTO;
 import com.example.foodmenu.service.UserService;
 import org.springframework.security.core.Authentication;
 import org.springframework.web.bind.annotation.*;
+import com.example.foodmenu.dto.CreateDeliveryPartnerRequestDTO;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
 
 import java.util.List;
 
@@ -41,5 +44,18 @@ public class UserController {
         String username = authentication.getName();
 
         return userService.updateAvailability(username, available);
+    }
+    // Create Support Agent (Admin only)
+    @PostMapping("/support-agents")
+    public ResponseEntity<UserProfileDTO> createSupportAgent(
+            @RequestBody CreateDeliveryPartnerRequestDTO request
+    ) {
+
+        UserProfileDTO agent =
+                userService.createSupportAgent(request);
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(agent);
     }
 }

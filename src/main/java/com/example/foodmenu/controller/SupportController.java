@@ -1,0 +1,167 @@
+
+package com.example.foodmenu.controller;
+
+import com.example.foodmenu.dto.SupportConversationRequest;
+import com.example.foodmenu.entity.SupportConversation;
+import com.example.foodmenu.service.SupportService;
+import lombok.RequiredArgsConstructor;
+import org.springframework.http.HttpStatus;
+import org.springframework.http.ResponseEntity;
+import org.springframework.security.core.Authentication;
+import org.springframework.web.bind.annotation.*;
+import com.example.foodmenu.dto.SupportMessageRequest;
+import com.example.foodmenu.entity.SupportMessage;
+import jakarta.validation.Valid;
+
+import java.util.List;
+
+@RestController
+@RequestMapping("/support")
+@RequiredArgsConstructor
+public class SupportController {
+
+    private final SupportService supportService;
+
+    // Start a new support conversation
+    @PostMapping("/conversations")
+    public ResponseEntity<SupportConversation> createConversation(
+            @RequestBody SupportConversationRequest request,
+            Authentication authentication
+    ) {
+
+        SupportConversation conversation =
+                supportService.createConversation(
+                        authentication.getName(),
+                        request.getOrderId()
+                );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(conversation);
+    }
+
+    // Get logged-in customer's conversations
+    @GetMapping("/conversations/my")
+    public ResponseEntity<List<SupportConversation>> getMyConversations(
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.getMyConversations(
+                        authentication.getName()
+                )
+        );
+    }
+
+    // Get messages of a conversation
+    @GetMapping("/conversations/{conversationId}/messages")
+    public ResponseEntity<List<SupportMessage>> getConversationMessages(
+            @PathVariable String conversationId,
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.getConversationMessages(
+                        authentication.getName(),
+                        conversationId
+                )
+        );
+    }
+
+    // Send a message in an existing support conversation
+    @PostMapping("/conversations/{conversationId}/messages")
+    public ResponseEntity<SupportMessage> sendMessage(
+            @PathVariable String conversationId,
+            @Valid @RequestBody SupportMessageRequest request,
+            Authentication authentication
+    ) {
+
+        SupportMessage message = supportService.sendCustomerMessage(
+                authentication.getName(),
+                conversationId,
+                request.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(message);
+    }
+
+    // Get conversations waiting for human support
+    @GetMapping("/agent/queue")
+    public ResponseEntity<List<SupportConversation>> getWaitingConversations(
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.getWaitingConversations(
+                        authentication.getName()
+                )
+        );
+    }
+
+    // Accept a waiting support conversation
+    @PutMapping("/agent/conversations/{conversationId}/accept")
+    public ResponseEntity<SupportConversation> acceptConversation(
+            @PathVariable String conversationId,
+            Authentication authentication
+    ) {
+
+        SupportConversation conversation =
+                supportService.acceptConversation(
+                        authentication.getName(),
+                        conversationId
+                );
+
+        return ResponseEntity.ok(conversation);
+    }
+
+    // Send a reply as a support agent
+    @PostMapping("/agent/conversations/{conversationId}/messages")
+    public ResponseEntity<SupportMessage> sendAgentMessage(
+            @PathVariable String conversationId,
+            @Valid @RequestBody SupportMessageRequest request,
+            Authentication authentication
+    ) {
+
+        SupportMessage message = supportService.sendAgentMessage(
+                authentication.getName(),
+                conversationId,
+                request.getMessage()
+        );
+
+        return ResponseEntity
+                .status(HttpStatus.CREATED)
+                .body(message);
+    }
+
+    // Get conversations assigned to the logged-in agent
+    @GetMapping("/agent/conversations/my")
+    public ResponseEntity<List<SupportConversation>> getMyAssignedConversations(
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.getMyAssignedConversations(
+                        authentication.getName()
+                )
+        );
+    }
+
+    // Resolve a support conversation
+    @PutMapping("/agent/conversations/{conversationId}/resolve")
+    public ResponseEntity<SupportConversation> resolveConversation(
+            @PathVariable String conversationId,
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.resolveConversation(
+                        authentication.getName(),
+                        conversationId
+                )
+        );
+    }
+
+
+}
