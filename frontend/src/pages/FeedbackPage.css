@@ -79,9 +79,21 @@
   color: #d6a943;
 }
 
+/* Separate rating sections */
 .feedback-rating-section {
   text-align: center;
   margin: 30px 0;
+  padding: 25px 20px;
+  border: 1px solid #594630;
+  border-radius: 12px;
+  background: rgba(255, 255, 255, 0.015);
+}
+
+.feedback-rating-section h2 {
+  font-family: Georgia, serif;
+  font-size: 25px;
+  color: #e8c77b;
+  margin-bottom: 12px;
 }
 
 .feedback-rating-section h3 {
@@ -89,10 +101,17 @@
   margin-bottom: 18px;
 }
 
+.feedback-rating-section > p {
+  color: #c5b9a9;
+  margin-top: 8px;
+  line-height: 1.6;
+}
+
 .feedback-stars {
   display: flex;
   justify-content: center;
   gap: 12px;
+  margin-top: 18px;
 }
 
 .feedback-star {
@@ -114,17 +133,13 @@
   color: #d6a943;
 }
 
-.feedback-rating-section p {
-  color: #d6a943;
-  margin-top: 12px;
-  font-weight: 600;
-}
-
 .feedback-message-section {
   display: flex;
   flex-direction: column;
   gap: 10px;
+  margin-top: 25px;
   margin-bottom: 25px;
+  text-align: left;
 }
 
 .feedback-message-section label {
@@ -143,6 +158,7 @@
   color: #fff;
   font-family: inherit;
   font-size: 15px;
+  box-sizing: border-box;
 }
 
 .feedback-message-section textarea:focus {
@@ -159,6 +175,7 @@
   color: #a89b8c;
 }
 
+/* Submit buttons */
 .feedback-submit-button,
 .feedback-home-button {
   display: block;
@@ -195,6 +212,7 @@
   color: #ff9292;
 }
 
+/* Success messages */
 .feedback-success {
   text-align: center;
   padding: 25px 0;
@@ -214,9 +232,11 @@
   font-size: 40px;
 }
 
-.feedback-success h1 {
+.feedback-success h1,
+.feedback-success h3 {
   font-family: Georgia, serif;
-  font-size: 36px;
+  font-size: 26px;
+  color: #f7f0e7;
   margin-bottom: 15px;
 }
 
@@ -228,7 +248,14 @@
 
 .feedback-home-button {
   max-width: 250px;
-  margin: auto;
+  margin: 30px auto 0;
+}
+
+/* Divider */
+.customer-feedback-card hr {
+  border: none;
+  border-top: 1px solid #594630;
+  margin: 35px 0;
 }
 
 @media (max-width: 600px) {
@@ -244,7 +271,19 @@
     font-size: 28px;
   }
 
+  .feedback-rating-section {
+    padding: 22px 14px;
+  }
+
+  .feedback-rating-section h2 {
+    font-size: 22px;
+  }
+
   .feedback-star {
     font-size: 36px;
+  }
+
+  .feedback-stars {
+    gap: 8px;
   }
 }

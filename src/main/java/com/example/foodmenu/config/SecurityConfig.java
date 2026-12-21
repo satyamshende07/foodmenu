@@ -104,6 +104,21 @@ public class SecurityConfig {
                         // Feedback
                         .requestMatchers(HttpMethod.GET, "/feedback", "/feedback/**").hasRole("ADMIN")
 
+                        // Delivery Partner Ratings
+                        .requestMatchers(HttpMethod.POST, "/delivery-partner-ratings")
+                        .hasRole("USER")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/delivery-partner-ratings/my-ratings"
+                        ).hasRole("USER")
+
+                        .requestMatchers(
+                                HttpMethod.GET,
+                                "/delivery-partner-ratings"
+                        ).hasRole("ADMIN")
+
+
                         // Food Reviews
                         .requestMatchers(HttpMethod.GET, "/reviews/food/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/reviews").hasRole("USER")

@@ -187,6 +187,8 @@ public class EmailService {
     }
 
     // Customer Feedback Invitation after order delivery
+
+    // Customer Feedback Invitation after order delivery
     public void sendDeliveryFeedbackRequest(
             String recipient,
             Order order) throws Exception {
@@ -200,7 +202,7 @@ public class EmailService {
         helper.setTo(recipient);
 
         helper.setSubject(
-                "How was your order? Share your feedback - Crave & Co."
+                "Rate Your Food & Delivery Experience - Crave & Co."
         );
 
         // Build feedback page URL
@@ -212,6 +214,7 @@ public class EmailService {
                 order.getId(),
                 StandardCharsets.UTF_8
         );
+
         String emailBody = """
                 <html>
                 <body style="
@@ -244,7 +247,7 @@ public class EmailService {
 
                         <p>
                             Thank you for ordering from Crave & Co.
-                            We hope you enjoyed your food!
+                            We hope you enjoyed your meal and delivery experience!
                         </p>
 
                         <p>
@@ -261,13 +264,41 @@ public class EmailService {
                             color: #842d3a;
                             text-align: center;
                         ">
-                            How was your experience?
+                            Share Your Experience
                         </h3>
 
                         <p style="text-align: center;">
-                            Your feedback helps us improve our
-                            food and delivery service.
+                            We would love to hear your thoughts.
+                            Please take a moment to rate both parts
+                            of your experience.
                         </p>
+
+                        <div style="
+                            background-color: #f8f5f0;
+                            padding: 18px;
+                            border-radius: 8px;
+                            margin: 20px 0;
+                        ">
+
+                            <h3 style="color: #842d3a;">
+                                ⭐ Rate Your Food
+                            </h3>
+
+                            <p>
+                                Tell us about the taste, quality
+                                and presentation of your food.
+                            </p>
+
+                            <h3 style="color: #842d3a;">
+                                🚴 Rate Your Delivery Partner
+                            </h3>
+
+                            <p>
+                                Share your experience regarding
+                                delivery speed, behaviour and service.
+                            </p>
+
+                        </div>
 
                         <div style="
                             text-align: center;
@@ -283,10 +314,15 @@ public class EmailService {
                                 border-radius: 7px;
                                 font-weight: bold;
                             ">
-                                Give Feedback
+                                Rate Your Experience
                             </a>
 
                         </div>
+
+                        <p style="text-align: center; color: #777;">
+                            Your feedback helps us improve
+                            our food and delivery service.
+                        </p>
 
                         <p style="text-align: center;">
                             Thank you for choosing Crave & Co.!
@@ -311,9 +347,11 @@ public class EmailService {
         mailSender.send(message);
 
         System.out.println(
-                "Delivery feedback email sent to: " + recipient
+                "Food and delivery partner feedback email sent to: "
+                        + recipient
         );
     }
+
     // Send delivery OTP to customer
     public void sendDeliveryOtp(
             String recipient,
