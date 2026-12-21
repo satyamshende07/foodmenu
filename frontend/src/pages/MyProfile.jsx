@@ -11,6 +11,7 @@
   import api from "../services/api";
   import { trackOrder } from "../services/orderTrackingService";
   import { generateInvoice } from "../services/invoiceService";
+import SupportCentre from "../components/SupportCentre";
 
   const orderStages = [
     "PENDING",
@@ -688,6 +689,13 @@ const handleTrackOrder = async (orderId) => {
               <button type="button" className={`profile-nav-link ${activeSection === "details" ? "active" : ""}`} onClick={() => setActiveSection("details")}><span>◉</span> Profile Details</button>
               <button type="button" className={`profile-nav-link ${activeSection === "security" ? "active" : ""}`} onClick={() => setActiveSection("security")}><span>♧</span> Security</button>
               <button type="button" className={`profile-nav-link ${activeSection === "orders" ? "active" : ""}`} onClick={() => setActiveSection("orders")}><span>▤</span> My Orders <span className="profile-nav-count">{totalOrders}</span></button>
+              <button
+                type="button"
+                className={`profile-nav-link ${activeSection === "support" ? "active" : ""}`}
+                onClick={() => setActiveSection("support")}
+              >
+                <span>✦</span> Customer Support
+              </button>
             </nav>
           </aside>
 
@@ -1337,6 +1345,11 @@ const handleTrackOrder = async (orderId) => {
 
           </div>
 
+              </section>
+            )}
+            {activeSection === "support" && (
+              <section className="profile-content-section profile-card">
+                <SupportCentre />
               </section>
             )}
           </main>

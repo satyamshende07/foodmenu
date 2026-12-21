@@ -20,10 +20,12 @@ import org.springframework.data.mongodb.core.query.Query;
 import org.springframework.data.mongodb.core.query.Update;
 
 import org.springframework.http.HttpStatus;
+import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
+import java.time.ZoneId;
 import java.util.List;
 
 @Service
@@ -35,7 +37,40 @@ public class SupportService {
     private final SupportMessageRepository messageRepository;
     private final OrderRepository orderRepository;
     private final MongoTemplate mongoTemplate;
-    private final AiSupportService aiSupportService;
+    private final AiSupportAsyncService aiSupportAsyncService;
+    private final SimpMessagingTemplate messagingTemplate;
+
+    private static final String SUPPORT_DESTINATION = "/queue/support";
+
+    // ==========================================
+    // INDIAN STANDARD TIME
+    // ==========================================
+
+    private static final ZoneId INDIA_ZONE =
+            ZoneId.of("Asia/Kolkata");
+
+    private LocalDateTime getCurrentTime() {
+        return LocalDateTime.now(INDIA_ZONE);
+    }
+
+    // ==========================================
+    // SEND REALTIME MESSAGE
+    // ==========================================
+
+    private void sendRealtimeMessage(
+            String username,
+            SupportMessage message) {
+
+        if (username == null || username.isBlank() || message == null) {
+            return;
+        }
+
+        messagingTemplate.convertAndSendToUser(
+                username,
+                SUPPORT_DESTINATION,
+                message
+        );
+    }
 
     // ==========================================
     // CREATE SUPPORT CONVERSATION
@@ -43,8 +78,7 @@ public class SupportService {
 
     public SupportConversation createConversation(
             String username,
-            String orderId
-    ) {
+            String orderId) {
 
         User customer = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -59,7 +93,6 @@ public class SupportService {
             );
         }
 
-        // Validate order ownership when an Order ID is provided
         if (orderId != null && !orderId.isBlank()) {
 
             Order order = orderRepository.findById(orderId.trim())
@@ -81,7 +114,7 @@ public class SupportService {
             orderId = null;
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = getCurrentTime();
 
         SupportConversation conversation = new SupportConversation();
 
@@ -100,9 +133,7 @@ public class SupportService {
     // GET CUSTOMER CONVERSATIONS
     // ==========================================
 
-    public List<SupportConversation> getMyConversations(
-            String username
-    ) {
+    public List<SupportConversation> getMyConversations(String username) {
 
         User customer = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -123,14 +154,13 @@ public class SupportService {
     }
 
     // ==========================================
-    // CUSTOMER MESSAGE + AI RESPONSE
+    // CUSTOMER MESSAGE + ASYNC AI RESPONSE
     // ==========================================
 
     public SupportMessage sendCustomerMessage(
             String username,
             String conversationId,
-            String message
-    ) {
+            String message) {
 
         User customer = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -152,7 +182,6 @@ public class SupportService {
                                 "Conversation not found"
                         ));
 
-        // Verify conversation ownership
         if (!customer.getId().equals(conversation.getCustomerId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -160,7 +189,6 @@ public class SupportService {
             );
         }
 
-        // Prevent messages in closed or resolved conversations
         if ("CLOSED".equals(conversation.getStatus())
                 || "RESOLVED".equals(conversation.getStatus())) {
 
@@ -177,9 +205,8 @@ public class SupportService {
             );
         }
 
-        LocalDateTime now = LocalDateTime.now();
+        LocalDateTime now = getCurrentTime();
 
-        // Save customer message
         SupportMessage customerMessage = new SupportMessage();
 
         customerMessage.setConversationId(conversationId);
@@ -191,51 +218,37 @@ public class SupportService {
 
         messageRepository.save(customerMessage);
 
-        conversation.setUpdatedAt(now);
+        // Send customer message to customer immediately
+        sendRealtimeMessage(username, customerMessage);
 
-        // Generate AI response only in AI mode
+        // Notify assigned agent, if available
+        if (conversation.getAssignedAgentId() != null) {
+
+            userRepository.findAll().stream()
+                    .filter(user -> conversation.getAssignedAgentId()
+                            .equals(user.getId()))
+                    .findFirst()
+                    .ifPresent(agent ->
+                            sendRealtimeMessage(
+                                    agent.getUsername(),
+                                    customerMessage
+                            )
+                    );
+        }
+
+        conversation.setUpdatedAt(now);
+        conversationRepository.save(conversation);
+
+        // Generate AI response in the background
         if ("AI_ACTIVE".equals(conversation.getStatus())
                 && "AI".equalsIgnoreCase(conversation.getSupportMode())) {
 
-            try {
-
-                String aiResponse =
-                        aiSupportService.generateResponse(message.trim());
-
-                SupportMessage aiMessage = new SupportMessage();
-
-                aiMessage.setConversationId(conversationId);
-                aiMessage.setSenderId(null);
-                aiMessage.setSenderType("AI");
-                aiMessage.setMessage(aiResponse);
-                aiMessage.setMessageType("TEXT");
-                aiMessage.setCreatedAt(LocalDateTime.now());
-
-                messageRepository.save(aiMessage);
-
-            } catch (Exception exception) {
-
-                // Escalate if AI service is unavailable
-                conversation.setStatus("WAITING_FOR_AGENT");
-                conversation.setSupportMode("HUMAN");
-
-                SupportMessage systemMessage = new SupportMessage();
-
-                systemMessage.setConversationId(conversationId);
-                systemMessage.setSenderId(null);
-                systemMessage.setSenderType("AI");
-                systemMessage.setMessage(
-                        "Our AI assistant is temporarily unavailable. " +
-                                "Your conversation has been forwarded to our support team."
-                );
-                systemMessage.setMessageType("SYSTEM");
-                systemMessage.setCreatedAt(LocalDateTime.now());
-
-                messageRepository.save(systemMessage);
-            }
+            aiSupportAsyncService.generateAiResponse(
+                    conversationId,
+                    username,
+                    message.trim()
+            );
         }
-
-        conversationRepository.save(conversation);
 
         return customerMessage;
     }
@@ -246,8 +259,7 @@ public class SupportService {
 
     public List<SupportMessage> getConversationMessages(
             String username,
-            String conversationId
-    ) {
+            String conversationId) {
 
         User customer = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -262,7 +274,6 @@ public class SupportService {
                                 "Conversation not found"
                         ));
 
-        // Verify conversation ownership
         if (!customer.getId().equals(conversation.getCustomerId())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
@@ -279,8 +290,7 @@ public class SupportService {
     // ==========================================
 
     public List<SupportConversation> getWaitingConversations(
-            String username
-    ) {
+            String username) {
 
         User agent = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -306,8 +316,7 @@ public class SupportService {
 
     public SupportConversation acceptConversation(
             String username,
-            String conversationId
-    ) {
+            String conversationId) {
 
         User agent = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -332,7 +341,7 @@ public class SupportService {
                 .set("assignedAgentId", agent.getId())
                 .set("status", "AGENT_ACTIVE")
                 .set("supportMode", "HUMAN")
-                .set("updatedAt", LocalDateTime.now());
+                .set("updatedAt", getCurrentTime());
 
         SupportConversation conversation =
                 mongoTemplate.findAndModify(
@@ -359,8 +368,7 @@ public class SupportService {
     public SupportMessage sendAgentMessage(
             String username,
             String conversationId,
-            String message
-    ) {
+            String message) {
 
         User agent = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -410,12 +418,29 @@ public class SupportService {
         supportMessage.setSenderType("AGENT");
         supportMessage.setMessage(message.trim());
         supportMessage.setMessageType("TEXT");
-        supportMessage.setCreatedAt(LocalDateTime.now());
+        supportMessage.setCreatedAt(getCurrentTime());
 
-        conversation.setUpdatedAt(LocalDateTime.now());
+        messageRepository.save(supportMessage);
+
+        conversation.setUpdatedAt(getCurrentTime());
         conversationRepository.save(conversation);
 
-        return messageRepository.save(supportMessage);
+        // Send agent response to customer
+        userRepository.findAll().stream()
+                .filter(user -> conversation.getCustomerId()
+                        .equals(user.getId()))
+                .findFirst()
+                .ifPresent(customer ->
+                        sendRealtimeMessage(
+                                customer.getUsername(),
+                                supportMessage
+                        )
+                );
+
+        // Send to agent's own session
+        sendRealtimeMessage(username, supportMessage);
+
+        return supportMessage;
     }
 
     // ==========================================
@@ -423,8 +448,7 @@ public class SupportService {
     // ==========================================
 
     public List<SupportConversation> getMyAssignedConversations(
-            String username
-    ) {
+            String username) {
 
         User agent = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -450,8 +474,7 @@ public class SupportService {
 
     public SupportConversation resolveConversation(
             String username,
-            String conversationId
-    ) {
+            String conversationId) {
 
         User agent = userRepository.findByUsername(username)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -488,7 +511,7 @@ public class SupportService {
         }
 
         conversation.setStatus("RESOLVED");
-        conversation.setUpdatedAt(LocalDateTime.now());
+        conversation.setUpdatedAt(getCurrentTime());
 
         return conversationRepository.save(conversation);
     }
