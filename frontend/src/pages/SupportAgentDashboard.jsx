@@ -22,6 +22,7 @@ function SupportAgentDashboard() {
   const [conversationDetails, setConversationDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [customerNames, setCustomerNames] = useState({});
+  const [conversationSearch, setConversationSearch] = useState("");
 
   // ==========================================
   // NORMALIZE CONVERSATION
@@ -567,6 +568,23 @@ function SupportAgentDashboard() {
     }
   };
 
+  const normalizedSearch = conversationSearch.trim().toLowerCase();
+
+  const filteredAssignedConversations = assignedConversations.filter((conversation) => {
+    const customerName =
+      customerNames[conversation.id] ||
+      conversation.customerId ||
+      "";
+
+    return (
+      customerName.toLowerCase().includes(normalizedSearch) ||
+      String(conversation.customerId || "").toLowerCase().includes(normalizedSearch) ||
+      String(conversation.id || "").toLowerCase().includes(normalizedSearch) ||
+      String(conversation.orderId || "").toLowerCase().includes(normalizedSearch) ||
+      String(conversation.status || "").toLowerCase().includes(normalizedSearch)
+    );
+  });
+
   const isSelectedActive =
     selectedConversation?.status === "AGENT_ACTIVE";
 
@@ -715,12 +733,25 @@ function SupportAgentDashboard() {
           <section className="support-conversation-section">
             <h2>My Conversations</h2>
 
+            <input
+              type="search"
+              className="support-conversation-search"
+              placeholder="Search by customer, order, status or conversation ID..."
+              value={conversationSearch}
+              onChange={(event) => setConversationSearch(event.target.value)}
+              aria-label="Search assigned conversations"
+            />
+
             {assignedConversations.length === 0 ? (
               <p className="support-empty">
                 You have no assigned conversations.
               </p>
+            ) : filteredAssignedConversations.length === 0 ? (
+              <p className="support-empty">
+                No conversations match your search.
+              </p>
             ) : (
-              assignedConversations.map((conversation) => (
+              filteredAssignedConversations.map((conversation) => (
                 <button
                   type="button"
                   className={`support-assigned-card ${

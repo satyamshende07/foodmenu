@@ -996,3 +996,26 @@
     grid-template-columns: 1fr;
   }
 }
+
+/* Assigned conversation search */
+.support-conversation-search {
+  width: 100%;
+  box-sizing: border-box;
+  margin: 12px 0 16px;
+  padding: 11px 13px;
+  border: 1px solid rgba(232, 189, 112, 0.28);
+  border-radius: 9px;
+  outline: none;
+  background: rgba(255, 255, 255, 0.045);
+  color: #f5f0e8;
+  font-size: 13px;
+}
+
+.support-conversation-search::placeholder {
+  color: #9b9388;
+}
+
+.support-conversation-search:focus {
+  border-color: #e8bd70;
+  box-shadow: 0 0 0 3px rgba(232, 189, 112, 0.1);
+}
