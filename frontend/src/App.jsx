@@ -21,6 +21,7 @@ import MyAddresses from "./pages/MyAddresses";
 import CraveTogether from "./pages/CraveTogether";
 import DeliveryPartnerDashboard from "./pages/DeliveryPartnerDashboard";
 import FeedbackPage from "./pages/FeedbackPage";
+import SupportAgentDashboard from "./pages/SupportAgentDashboard";
 
 function App() {
 
@@ -215,6 +216,14 @@ function App() {
                                                 </Link>
 
                                             )}
+                                            {userRole === "SUPPORT_AGENT" && (
+  <Link
+    to="/support-agent"
+    onClick={() => setShowProfileMenu(false)}
+  >
+    Support Agent Dashboard
+  </Link>
+)}
 
                                             <button onClick={handleLogout}>
                                                 Logout
@@ -348,12 +357,14 @@ function App() {
                                 setUserRole(role);
 
                                 if (role === "ADMIN") {
-                                    navigate("/admin");
-                                } else if (role === "DELIVERY_PARTNER") {
-                                    navigate("/delivery-partner");
-                                } else {
-                                    navigate("/");
-                                }
+    navigate("/admin");
+} else if (role === "DELIVERY_PARTNER") {
+    navigate("/delivery-partner");
+} else if (role === "SUPPORT_AGENT") {
+    navigate("/support-agent");
+} else {
+    navigate("/");
+}
 
                             }}
                         />
@@ -464,6 +475,23 @@ function App() {
                     path="/feedback"
                     element={<FeedbackPage />}
                 />
+
+                <Route
+  path="/support-agent"
+  element={
+    isLoggedIn && userRole === "SUPPORT_AGENT" ? (
+      <SupportAgentDashboard />
+    ) : (
+      <div className="login-required">
+        <h2>Access Denied</h2>
+        <p>Please log in with a support agent account.</p>
+        <button onClick={() => navigate("/login")}>
+          Go to Login
+        </button>
+      </div>
+    )
+  }
+/>
 
             </Routes>
 

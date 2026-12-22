@@ -25,6 +25,7 @@ public class AiSupportAsyncService {
     private final SupportMessageRepository messageRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final SupportAssignmentService supportAssignmentService;
 
     private static final String SUPPORT_DESTINATION = "/queue/support";
 
@@ -51,18 +52,18 @@ public class AiSupportAsyncService {
 
         try {
 
-            // Generate AI response
+            // Generate AI response.
             String aiResponse =
                     aiSupportService.generateResponse(customerMessage);
 
-            // Check conversation still exists
+            // Check whether conversation still exists.
             SupportConversation conversation =
                     conversationRepository.findById(conversationId)
                             .orElse(null);
 
-            if (conversation == null ||
-                    !"AI_ACTIVE".equals(conversation.getStatus()) ||
-                    !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
+            if (conversation == null
+                    || !"AI_ACTIVE".equals(conversation.getStatus())
+                    || !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
 
                 return;
             }
@@ -80,25 +81,36 @@ public class AiSupportAsyncService {
 
                 conversationRepository.save(conversation);
 
-                SupportMessage systemMessage = new SupportMessage();
+                // Try to automatically assign an available agent.
+                boolean assigned =
+                        supportAssignmentService
+                                .assignWaitingConversation(conversationId);
 
-                systemMessage.setConversationId(conversationId);
-                systemMessage.setSenderId(null);
-                systemMessage.setSenderType("AI");
-                systemMessage.setMessage(
-                        "I'll connect you with a human customer support representative. " +
-                                "Please wait while we find an available agent."
-                );
-                systemMessage.setMessageType("SYSTEM");
-                systemMessage.setCreatedAt(getCurrentTime());
+                // If no agent is available, notify the customer.
+                if (!assigned) {
 
-                messageRepository.save(systemMessage);
+                    SupportMessage systemMessage = new SupportMessage();
 
-                messagingTemplate.convertAndSendToUser(
-                        customerUsername,
-                        SUPPORT_DESTINATION,
-                        systemMessage
-                );
+                    systemMessage.setConversationId(conversationId);
+                    systemMessage.setSenderId(null);
+                    systemMessage.setSenderType("AI");
+
+                    systemMessage.setMessage(
+                            "I'll connect you with a human customer support representative. "
+                                    + "Please wait while we find an available agent."
+                    );
+
+                    systemMessage.setMessageType("SYSTEM");
+                    systemMessage.setCreatedAt(getCurrentTime());
+
+                    messageRepository.save(systemMessage);
+
+                    messagingTemplate.convertAndSendToUser(
+                            customerUsername,
+                            SUPPORT_DESTINATION,
+                            systemMessage
+                    );
+                }
 
                 return;
             }
@@ -130,8 +142,8 @@ public class AiSupportAsyncService {
         } catch (Exception exception) {
 
             System.err.println(
-                    "AI support response failed: " +
-                            exception.getMessage()
+                    "AI support response failed: "
+                            + exception.getMessage()
             );
 
             // ==========================================
@@ -144,9 +156,9 @@ public class AiSupportAsyncService {
                         conversationRepository.findById(conversationId)
                                 .orElse(null);
 
-                if (conversation == null ||
-                        !"AI_ACTIVE".equals(conversation.getStatus()) ||
-                        !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
+                if (conversation == null
+                        || !"AI_ACTIVE".equals(conversation.getStatus())
+                        || !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
 
                     return;
                 }
@@ -158,33 +170,42 @@ public class AiSupportAsyncService {
 
                 conversationRepository.save(conversation);
 
-                SupportMessage systemMessage = new SupportMessage();
+                // Try to automatically assign an available agent.
+                boolean assigned =
+                        supportAssignmentService
+                                .assignWaitingConversation(conversationId);
 
-                systemMessage.setConversationId(conversationId);
-                systemMessage.setSenderId(null);
-                systemMessage.setSenderType("AI");
+                // If no agent is available, notify the customer.
+                if (!assigned) {
 
-                systemMessage.setMessage(
-                        "Our AI assistant is temporarily unavailable. " +
-                                "Your conversation has been forwarded to our support team."
-                );
+                    SupportMessage systemMessage = new SupportMessage();
 
-                systemMessage.setMessageType("SYSTEM");
-                systemMessage.setCreatedAt(getCurrentTime());
+                    systemMessage.setConversationId(conversationId);
+                    systemMessage.setSenderId(null);
+                    systemMessage.setSenderType("AI");
 
-                messageRepository.save(systemMessage);
+                    systemMessage.setMessage(
+                            "Our AI assistant is temporarily unavailable. "
+                                    + "Your conversation has been forwarded to our support team."
+                    );
 
-                messagingTemplate.convertAndSendToUser(
-                        customerUsername,
-                        SUPPORT_DESTINATION,
-                        systemMessage
-                );
+                    systemMessage.setMessageType("SYSTEM");
+                    systemMessage.setCreatedAt(getCurrentTime());
+
+                    messageRepository.save(systemMessage);
+
+                    messagingTemplate.convertAndSendToUser(
+                            customerUsername,
+                            SUPPORT_DESTINATION,
+                            systemMessage
+                    );
+                }
 
             } catch (Exception fallbackException) {
 
                 System.err.println(
-                        "Unable to escalate support conversation: " +
-                                fallbackException.getMessage()
+                        "Unable to escalate support conversation: "
+                                + fallbackException.getMessage()
                 );
             }
         }

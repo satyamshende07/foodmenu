@@ -17,13 +17,16 @@ public class UserService {
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
+    private final SupportAssignmentService supportAssignmentService;
 
     public UserService(
             UserRepository userRepository,
-            PasswordEncoder passwordEncoder
+            PasswordEncoder passwordEncoder,
+            SupportAssignmentService supportAssignmentService
     ) {
         this.userRepository = userRepository;
         this.passwordEncoder = passwordEncoder;
+        this.supportAssignmentService = supportAssignmentService;
     }
 
     public List<UserProfileDTO> getAllUsers() {
@@ -35,6 +38,31 @@ public class UserService {
                         user.getRole()
                 ))
                 .toList();
+    }
+
+    public UserProfileDTO assignSupportAgent(String userId) {
+
+        User user = userRepository.findById(userId)
+                .orElseThrow(() ->
+                        new RuntimeException("User not found with ID: " + userId));
+
+        if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+            throw new RuntimeException("Admin account cannot be assigned as a support agent.");
+        }
+
+        if ("SUPPORT_AGENT".equalsIgnoreCase(user.getRole())) {
+            throw new RuntimeException("This user is already a support agent.");
+        }
+
+        user.setRole("SUPPORT_AGENT");
+
+        User updatedUser = userRepository.save(user);
+
+        return new UserProfileDTO(
+                updatedUser.getId(),
+                updatedUser.getUsername(),
+                updatedUser.getRole()
+        );
     }
 
     // Create Support Agent (Admin)
@@ -112,6 +140,8 @@ public class UserService {
         return Boolean.TRUE.equals(partner.getIsAvailable());
     }
 
+
+
     // Update delivery partner availability
     public boolean updateAvailability(String username, boolean available) {
 
@@ -141,5 +171,54 @@ public class UserService {
         }
 
         return partner;
+    }
+
+    // Get support agent availability
+    public boolean getSupportAvailability(String username) {
+
+        User agent = getSupportAgent(username);
+
+        return Boolean.TRUE.equals(agent.getSupportAvailable());
+    }
+
+    // Update support agent availability
+    public boolean updateSupportAvailability(
+            String username,
+            boolean available
+    ) {
+
+        User agent = getSupportAgent(username);
+
+        agent.setSupportAvailable(available);
+
+        userRepository.save(agent);
+
+        // When an agent becomes available,
+        // automatically assign one waiting conversation.
+        if (available) {
+            supportAssignmentService
+                    .assignNextWaitingConversationToAgent(agent.getId());
+        }
+
+        return Boolean.TRUE.equals(agent.getSupportAvailable());
+    }
+
+    // Find and validate support agent
+    private User getSupportAgent(String username) {
+
+        User agent = userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "Support agent not found"
+                ));
+
+        if (!"SUPPORT_AGENT".equalsIgnoreCase(agent.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only support agents can update support availability"
+            );
+        }
+
+        return agent;
     }
 }

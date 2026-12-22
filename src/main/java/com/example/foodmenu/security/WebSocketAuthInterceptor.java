@@ -3,10 +3,11 @@ package com.example.foodmenu.security;
 
 import com.example.foodmenu.entity.Order;
 import com.example.foodmenu.entity.User;
-import com.example.foodmenu.entity.DiningGroup;
 import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.UserRepository;
 import com.example.foodmenu.repository.DiningGroupRepository;
+import java.security.Principal;
+
 
 import io.jsonwebtoken.JwtException;
 
@@ -149,6 +150,38 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
                 if (!user.getId().equals(order.getUserId())) {
                     throw new MessageDeliveryException(
                             "Only the customer who owns this order can receive its delivery OTP"
+                    );
+                }
+            }
+
+            // ==========================================
+// SUPPORT WEBSOCKET SUBSCRIPTION
+// ==========================================
+
+            if ("/user/queue/support".equals(destination)) {
+
+                Principal principal = accessor.getUser();
+
+                if (principal == null) {
+                    throw new MessageDeliveryException(
+                            message,
+                            "Unauthorized support WebSocket subscription."
+                    );
+                }
+
+                User user = userRepository.findByUsername(principal.getName())
+                        .orElseThrow(() -> new MessageDeliveryException(
+                                message,
+                                "User not found."
+                        ));
+
+                if (!"USER".equals(user.getRole())
+                        && !"SUPPORT_AGENT".equals(user.getRole())
+                        && !"ADMIN".equals(user.getRole())) {
+
+                    throw new MessageDeliveryException(
+                            message,
+                            "You are not authorized to access support updates."
                     );
                 }
             }

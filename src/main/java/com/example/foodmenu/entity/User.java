@@ -1,3 +1,4 @@
+
 package com.example.foodmenu.entity;
 
 import lombok.Getter;
@@ -23,5 +24,8 @@ public class User {
 
     private String role;
 
+    // Used for automatic support-agent assignment
     private Boolean isAvailable = false;
+
+    private Boolean supportAvailable = false;
 }

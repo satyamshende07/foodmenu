@@ -9,6 +9,7 @@ import com.example.foodmenu.repository.OrderRepository;
 import com.example.foodmenu.repository.SupportConversationRepository;
 import com.example.foodmenu.repository.SupportMessageRepository;
 import com.example.foodmenu.repository.UserRepository;
+import com.example.foodmenu.dto.SupportConversationDetailsDTO;
 
 import lombok.RequiredArgsConstructor;
 
@@ -38,6 +39,7 @@ public class SupportService {
     private final MongoTemplate mongoTemplate;
     private final AiSupportAsyncService aiSupportAsyncService;
     private final SimpMessagingTemplate messagingTemplate;
+    private final SupportAssignmentService supportAssignmentService;
 
     private static final String SUPPORT_DESTINATION = "/queue/support";
 
@@ -48,9 +50,9 @@ public class SupportService {
         return LocalDateTime.now(INDIA_ZONE);
     }
 
-    // ==========================================
+
     // ROLE VALIDATION
-    // ==========================================
+
 
     private boolean isSupportStaff(User user) {
         return "ADMIN".equalsIgnoreCase(user.getRole())
@@ -321,7 +323,8 @@ public class SupportService {
 
     public SupportConversation requestHumanAgent(
             String username,
-            String conversationId) {
+            String conversationId
+    ) {
 
         User customer = getUser(username);
 
@@ -362,22 +365,30 @@ public class SupportService {
             );
         }
 
-        if ("WAITING_FOR_AGENT".equals(conversation.getStatus())) {
-            return conversation;
+        if (!"WAITING_FOR_AGENT".equals(conversation.getStatus())) {
+
+            conversation.setStatus("WAITING_FOR_AGENT");
+            conversation.setSupportMode("HUMAN");
+            conversation.setAssignedAgentId(null);
+            conversation.setUpdatedAt(getCurrentTime());
+
+            conversationRepository.save(conversation);
         }
 
-        conversation.setStatus("WAITING_FOR_AGENT");
-        conversation.setSupportMode("HUMAN");
-        conversation.setAssignedAgentId(null);
-        conversation.setUpdatedAt(getCurrentTime());
+        // Automatically assign an available support agent.
+        supportAssignmentService.assignWaitingConversation(
+                conversation.getId()
+        );
 
-        return conversationRepository.save(conversation);
+        // Return the latest conversation status.
+        return conversationRepository.findById(conversationId)
+                .orElse(conversation);
     }
 
-    // ==========================================
+
     // ACCEPT SUPPORT CONVERSATION
     // ADMIN AND SUPPORT AGENT
-    // ==========================================
+
 
     public SupportConversation acceptConversation(
             String username,
@@ -595,5 +606,115 @@ public class SupportService {
         sendRealtimeMessage(username, systemMessage);
 
         return savedConversation;
+    }
+
+    // ==========================================
+// GET CUSTOMER AND ORDER DETAILS
+// ADMIN AND ASSIGNED SUPPORT AGENT
+// ==========================================
+
+    public SupportConversationDetailsDTO getConversationDetails(
+            String username,
+            String conversationId
+    ) {
+
+        User staff = getUser(username);
+
+        validateSupportStaff(staff);
+
+        SupportConversation conversation =
+                conversationRepository.findById(conversationId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Conversation not found"
+                        ));
+
+        // Support agents can only view their assigned conversations.
+        boolean isAdmin =
+                "ADMIN".equalsIgnoreCase(staff.getRole());
+
+        boolean isAssignedAgent =
+                "SUPPORT_AGENT".equalsIgnoreCase(staff.getRole())
+                        && staff.getId().equals(
+                        conversation.getAssignedAgentId()
+                );
+
+        if (!isAdmin && !isAssignedAgent) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You can only view details of conversations assigned to you"
+            );
+        }
+
+        // Fetch customer.
+        User customer = userRepository.findById(
+                conversation.getCustomerId()
+        ).orElseThrow(() -> new ResponseStatusException(
+                HttpStatus.NOT_FOUND,
+                "Customer not found"
+        ));
+
+        // Prepare DTO.
+        SupportConversationDetailsDTO details =
+                new SupportConversationDetailsDTO();
+
+        details.setConversationId(conversation.getId());
+        details.setConversationStatus(conversation.getStatus());
+        details.setSupportMode(conversation.getSupportMode());
+
+        details.setCustomerId(customer.getId());
+        details.setUsername(customer.getUsername());
+        details.setEmail(customer.getEmail());
+
+        // Fetch order only when an order is linked.
+        if (conversation.getOrderId() != null
+                && !conversation.getOrderId().isBlank()) {
+
+            Order order = orderRepository.findById(
+                    conversation.getOrderId()
+            ).orElseThrow(() -> new ResponseStatusException(
+                    HttpStatus.NOT_FOUND,
+                    "Related order not found"
+            ));
+
+            // Verify that the order belongs to this customer.
+            if (!customer.getId().equals(order.getUserId())) {
+                throw new ResponseStatusException(
+                        HttpStatus.FORBIDDEN,
+                        "Order does not belong to this customer"
+                );
+            }
+
+            details.setOrderId(order.getId());
+            details.setCustomerName(order.getCustomerName());
+            details.setMobileNumber(order.getMobileNumber());
+            details.setAddress(order.getAddress());
+
+            details.setPaymentMethod(order.getPaymentMethod());
+            details.setPaymentStatus(order.getPaymentStatus());
+
+            details.setTotalAmount(order.getTotalAmount());
+            details.setOrderStatus(order.getOrderStatus());
+            details.setOrderDate(order.getOrderDate());
+
+            if (order.getItems() != null) {
+
+                List<SupportConversationDetailsDTO.OrderItemDTO> items =
+                        order.getItems().stream()
+                                .map(item ->
+                                        new SupportConversationDetailsDTO.OrderItemDTO(
+                                                item.getFoodId(),
+                                                item.getFoodName(),
+                                                item.getPrice(),
+                                                item.getQuantity()
+                                        )
+                                )
+                                .toList();
+
+                details.setItems(items);
+            }
+        }
+
+        return details;
     }
 }

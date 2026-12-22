@@ -72,6 +72,19 @@ const [foodData, setFoodData] = useState({
   const [creatingPartner, setCreatingPartner] = useState(false);
   const [assigningOrder, setAssigningOrder] = useState({});
 
+  // Support Agent Management States
+  const [supportAgents, setSupportAgents] = useState([]);
+  const [showSupportAgentForm, setShowSupportAgentForm] = useState(false);
+  const [supportAgentData, setSupportAgentData] = useState({
+    username: "",
+    email: "",
+    password: "",
+  });
+  const [creatingSupportAgent, setCreatingSupportAgent] = useState(false);
+  const [showAssignAgentForm, setShowAssignAgentForm] = useState(false);
+  const [selectedUserId, setSelectedUserId] = useState("");
+  const [assigningSupportAgent, setAssigningSupportAgent] = useState(false);
+
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
 
@@ -107,7 +120,12 @@ const fetchAdminData = async () => {
       api.get("/delivery-partner-ratings"),
     ]);
 
-    setUsers(usersResponse.data);
+    setUsers(usersResponse.data || []);
+    setSupportAgents(
+      (usersResponse.data || []).filter(
+        (user) => user.role?.toUpperCase() === "SUPPORT_AGENT"
+      )
+    );
     setFoods(foodsResponse.data.data || []);
     setOrders(ordersResponse.data);
     setFeedback(feedbackResponse.data);
@@ -242,6 +260,82 @@ const handleFoodSubmit = async (e) => {
       );
     } finally {
       setCreatingPartner(false);
+    }
+  };
+
+  // Create a new Support Agent account
+  const handleCreateSupportAgent = async (event) => {
+    event.preventDefault();
+
+    try {
+      setCreatingSupportAgent(true);
+
+      const response = await api.post("/users/support-agents", {
+        username: supportAgentData.username.trim(),
+        email: supportAgentData.email.trim(),
+        password: supportAgentData.password,
+      });
+
+      setSupportAgents((previousAgents) => [
+        ...previousAgents,
+        response.data,
+      ]);
+      setUsers((previousUsers) => [...previousUsers, response.data]);
+
+      alert("Support agent created successfully!");
+      setSupportAgentData({ username: "", email: "", password: "" });
+      setShowSupportAgentForm(false);
+    } catch (error) {
+      console.error("Error creating support agent:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to create support agent. Please try again."
+      );
+    } finally {
+      setCreatingSupportAgent(false);
+    }
+  };
+
+  // Promote an existing user to Support Agent
+  const handleAssignExistingSupportAgent = async (event) => {
+    event.preventDefault();
+
+    if (!selectedUserId) {
+      alert("Please select a user first.");
+      return;
+    }
+
+    try {
+      setAssigningSupportAgent(true);
+
+      const response = await api.put(
+        `/users/${encodeURIComponent(selectedUserId)}/role`,
+        { role: "SUPPORT_AGENT" }
+      );
+
+      const updatedAgent = response.data;
+
+      setUsers((previousUsers) =>
+        previousUsers.map((user) =>
+          user.id === updatedAgent.id ? updatedAgent : user
+        )
+      );
+      setSupportAgents((previousAgents) => [
+        ...previousAgents.filter((agent) => agent.id !== updatedAgent.id),
+        updatedAgent,
+      ]);
+
+      setSelectedUserId("");
+      setShowAssignAgentForm(false);
+      alert("Existing user assigned as a support agent successfully!");
+    } catch (error) {
+      console.error("Failed to assign existing support agent:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to assign this user as a support agent. Please try again."
+      );
+    } finally {
+      setAssigningSupportAgent(false);
     }
   };
 
@@ -624,6 +718,7 @@ const getPartnerRatingSummary = (partnerId) => {
             { id: "orders", label: "Order Management", icon: "🛍️" },
             { id: "users", label: "User Management", icon: "👥" },
             { id: "partners", label: "Delivery Partners", icon: "🛵" },
+            { id: "support-agents", label: "Support Agents", icon: "🎧" },
             { id: "reservations", label: "Reservations", icon: "📅" },
             { id: "feedback", label: "Food Feedback", icon: "💬" },
             { id: "delivery-ratings", label: "Delivery Partner Ratings", icon: "⭐" },
@@ -1413,6 +1508,161 @@ const getPartnerRatingSummary = (partnerId) => {
 
           </div>
 
+        </div>
+      )}
+
+      {activeSection === "support-agents" && (
+        <div className="admin-section support-agent-management">
+          <div className="section-header">
+            <div>
+              <h2>Support Agent Management</h2>
+              <p>Create a new support account or assign an existing user.</p>
+            </div>
+            <div className="support-agent-actions">
+              <button
+                type="button"
+                className="add-delivery-partner-btn"
+                onClick={() => {
+                  setShowSupportAgentForm((previous) => !previous);
+                  setShowAssignAgentForm(false);
+                }}
+              >
+                {showSupportAgentForm ? "Cancel" : "+ Add Support Agent"}
+              </button>
+              <button
+                type="button"
+                className="add-delivery-partner-btn"
+                onClick={() => {
+                  setShowAssignAgentForm((previous) => !previous);
+                  setShowSupportAgentForm(false);
+                }}
+              >
+                {showAssignAgentForm ? "Cancel" : "Assign Existing User"}
+              </button>
+            </div>
+          </div>
+
+          {showSupportAgentForm && (
+            <form
+              onSubmit={handleCreateSupportAgent}
+              className="delivery-partner-form"
+            >
+              <h3>Create Support Agent Account</h3>
+              <label>Username</label>
+              <input
+                type="text"
+                placeholder="Enter username"
+                value={supportAgentData.username}
+                onChange={(event) =>
+                  setSupportAgentData({
+                    ...supportAgentData,
+                    username: event.target.value,
+                  })
+                }
+                required
+              />
+
+              <label>Email</label>
+              <input
+                type="email"
+                placeholder="Enter email address"
+                value={supportAgentData.email}
+                onChange={(event) =>
+                  setSupportAgentData({
+                    ...supportAgentData,
+                    email: event.target.value,
+                  })
+                }
+                required
+              />
+
+              <label>Password</label>
+              <input
+                type="password"
+                placeholder="Enter password"
+                value={supportAgentData.password}
+                onChange={(event) =>
+                  setSupportAgentData({
+                    ...supportAgentData,
+                    password: event.target.value,
+                  })
+                }
+                required
+              />
+
+              <button type="submit" disabled={creatingSupportAgent}>
+                {creatingSupportAgent ? "Creating..." : "Create Support Agent"}
+              </button>
+            </form>
+          )}
+
+          {showAssignAgentForm && (
+            <form
+              onSubmit={handleAssignExistingSupportAgent}
+              className="delivery-partner-form"
+            >
+              <h3>Assign an Existing User</h3>
+              <label htmlFor="existing-support-user">Select User</label>
+              <select
+                id="existing-support-user"
+                value={selectedUserId}
+                onChange={(event) => setSelectedUserId(event.target.value)}
+                required
+              >
+                <option value="">-- Select a user --</option>
+                {users
+                  .filter((user) => user.role?.toUpperCase() === "USER")
+                  .map((user) => (
+                    <option key={user.id} value={user.id}>
+                      {user.username} ({user.id})
+                    </option>
+                  ))}
+              </select>
+
+              {users.filter((user) => user.role?.toUpperCase() === "USER").length === 0 && (
+                <p>No eligible existing users are available.</p>
+              )}
+
+              <button
+                type="submit"
+                disabled={
+                  assigningSupportAgent ||
+                  !selectedUserId ||
+                  !users.some((user) => user.id === selectedUserId && user.role?.toUpperCase() === "USER")
+                }
+              >
+                {assigningSupportAgent ? "Assigning..." : "Assign as Support Agent"}
+              </button>
+            </form>
+          )}
+
+          <div className="registered-partners">
+            <h3>Registered Support Agents</h3>
+            {supportAgents.length === 0 ? (
+              <p>No support agents created yet.</p>
+            ) : (
+              <div className="delivery-partner-table-wrap">
+                <table className="delivery-partner-table">
+                  <thead>
+                    <tr>
+                      <th>Agent ID</th>
+                      <th>Username</th>
+                      <th>Role</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {supportAgents.map((agent) => (
+                      <tr key={agent.id}>
+                        <td>{agent.id}</td>
+                        <td>{agent.username}</td>
+                        <td><span className="status-badge">{agent.role}</span></td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 

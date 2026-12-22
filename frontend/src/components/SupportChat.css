@@ -256,3 +256,108 @@
         animation: none;
     }
 }
+
+/* ==========================================
+   FIX: ALWAYS VISIBLE SUPPORT CHAT INPUT
+========================================== */
+
+.support-chat-window {
+    display: flex !important;
+    flex-direction: column !important;
+    height: 490px;
+    min-height: 0;
+    box-sizing: border-box;
+}
+
+.support-chat-messages {
+    flex: 1 1 auto !important;
+    min-height: 0 !important;
+    overflow-y: auto !important;
+    width: 100%;
+    box-sizing: border-box;
+}
+
+.support-chat-input {
+    display: flex !important;
+    flex: 0 0 auto !important;
+    flex-shrink: 0 !important;
+    width: 100%;
+    min-height: 68px;
+    box-sizing: border-box;
+    position: relative;
+    z-index: 5;
+    visibility: visible !important;
+    opacity: 1 !important;
+}
+
+.support-chat-input input {
+    display: block !important;
+    flex: 1 1 auto !important;
+    min-width: 0;
+    visibility: visible !important;
+}
+
+.support-chat-input button {
+    display: block !important;
+    flex: 0 0 auto !important;
+    visibility: visible !important;
+}
+
+/* Mobile layout */
+@media (max-width: 480px) {
+    .support-chat-window {
+        height: min(490px, 75vh);
+    }
+}
+
+
+/* ==========================================
+   FINAL SUPPORT MESSAGE ALIGNMENT FIX
+========================================== */
+
+.support-chat-messages .support-message {
+    display: flex !important;
+    flex-direction: column !important;
+    align-items: flex-start !important;
+    width: fit-content;
+    max-width: 82%;
+    min-width: 0;
+    box-sizing: border-box;
+}
+
+.support-chat-messages .support-message .support-sender {
+    display: block !important;
+    width: 100%;
+    margin-bottom: 6px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.4;
+}
+
+.support-chat-messages .support-message p {
+    display: block !important;
+    width: 100%;
+    margin: 0 !important;
+    font-size: 14px;
+    line-height: 1.6;
+    overflow-wrap: anywhere;
+    white-space: pre-wrap;
+}
+
+.support-chat-messages .customer-message {
+    color: #fff8ed !important;
+}
+
+.support-chat-messages .customer-message .support-sender,
+.support-chat-messages .customer-message p {
+    color: #fff8ed !important;
+}
+
+.support-chat-messages .other-message {
+    color: #3d3028 !important;
+}
+
+.support-chat-messages .other-message .support-sender,
+.support-chat-messages .other-message p {
+    color: #3d3028 !important;
+}

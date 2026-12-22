@@ -45,6 +45,30 @@ public class UserController {
 
         return userService.updateAvailability(username, available);
     }
+
+    // Get logged-in support agent availability
+    @GetMapping("/support-agents/availability")
+    public boolean getSupportAvailability(Authentication authentication) {
+
+        return userService.getSupportAvailability(
+                authentication.getName()
+        );
+    }
+
+    // Update logged-in support agent availability
+    @PutMapping("/support-agents/availability")
+    public boolean updateSupportAvailability(
+            @RequestParam boolean available,
+            Authentication authentication
+    ) {
+
+        return userService.updateSupportAvailability(
+                authentication.getName(),
+                available
+        );
+    }
+
+
     // Create Support Agent (Admin only)
     @PostMapping("/support-agents")
     public ResponseEntity<UserProfileDTO> createSupportAgent(
@@ -57,5 +81,16 @@ public class UserController {
         return ResponseEntity
                 .status(HttpStatus.CREATED)
                 .body(agent);
+    }
+
+    @PutMapping("/{userId}/role")
+    public ResponseEntity<UserProfileDTO> assignSupportAgent(
+            @PathVariable String userId,
+            Authentication authentication
+    ) {
+        UserProfileDTO updatedUser =
+                userService.assignSupportAgent(userId);
+
+        return ResponseEntity.ok(updatedUser);
     }
 }

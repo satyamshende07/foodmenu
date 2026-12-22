@@ -6,6 +6,7 @@ import com.example.foodmenu.dto.SupportMessageRequest;
 import com.example.foodmenu.entity.SupportConversation;
 import com.example.foodmenu.entity.SupportMessage;
 import com.example.foodmenu.service.SupportService;
+import com.example.foodmenu.dto.SupportConversationDetailsDTO;
 
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -171,6 +172,21 @@ public class SupportController {
         return ResponseEntity.ok(
                 supportService.getMyAssignedConversations(
                         authentication.getName()
+                )
+        );
+    }
+
+    // Get customer and order details for a conversation
+    @GetMapping("/agent/conversations/{conversationId}/details")
+    public ResponseEntity<SupportConversationDetailsDTO> getConversationDetails(
+            @PathVariable String conversationId,
+            Authentication authentication
+    ) {
+
+        return ResponseEntity.ok(
+                supportService.getConversationDetails(
+                        authentication.getName(),
+                        conversationId
                 )
         );
     }
