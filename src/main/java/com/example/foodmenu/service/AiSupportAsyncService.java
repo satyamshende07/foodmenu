@@ -28,9 +28,8 @@ public class AiSupportAsyncService {
 
     private static final String SUPPORT_DESTINATION = "/queue/support";
 
-    // ==========================================
-    // INDIAN STANDARD TIME
-    // ==========================================
+    private static final String ESCALATION_MARKER =
+            "[ESCALATE_TO_HUMAN]";
 
     private static final ZoneId INDIA_ZONE =
             ZoneId.of("Asia/Kolkata");
@@ -52,11 +51,11 @@ public class AiSupportAsyncService {
 
         try {
 
-            // Generate AI response in the background
+            // Generate AI response
             String aiResponse =
                     aiSupportService.generateResponse(customerMessage);
 
-            // Check conversation still exists and is active
+            // Check conversation still exists
             SupportConversation conversation =
                     conversationRepository.findById(conversationId)
                             .orElse(null);
@@ -64,10 +63,50 @@ public class AiSupportAsyncService {
             if (conversation == null ||
                     !"AI_ACTIVE".equals(conversation.getStatus()) ||
                     !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
+
                 return;
             }
 
-            // Create AI message
+            // ==========================================
+            // AUTOMATIC HUMAN ESCALATION
+            // ==========================================
+
+            if (aiResponse.contains(ESCALATION_MARKER)) {
+
+                conversation.setStatus("WAITING_FOR_AGENT");
+                conversation.setSupportMode("HUMAN");
+                conversation.setAssignedAgentId(null);
+                conversation.setUpdatedAt(getCurrentTime());
+
+                conversationRepository.save(conversation);
+
+                SupportMessage systemMessage = new SupportMessage();
+
+                systemMessage.setConversationId(conversationId);
+                systemMessage.setSenderId(null);
+                systemMessage.setSenderType("AI");
+                systemMessage.setMessage(
+                        "I'll connect you with a human customer support representative. " +
+                                "Please wait while we find an available agent."
+                );
+                systemMessage.setMessageType("SYSTEM");
+                systemMessage.setCreatedAt(getCurrentTime());
+
+                messageRepository.save(systemMessage);
+
+                messagingTemplate.convertAndSendToUser(
+                        customerUsername,
+                        SUPPORT_DESTINATION,
+                        systemMessage
+                );
+
+                return;
+            }
+
+            // ==========================================
+            // NORMAL AI RESPONSE
+            // ==========================================
+
             SupportMessage aiMessage = new SupportMessage();
 
             aiMessage.setConversationId(conversationId);
@@ -79,11 +118,9 @@ public class AiSupportAsyncService {
 
             messageRepository.save(aiMessage);
 
-            // Update conversation timestamp
             conversation.setUpdatedAt(getCurrentTime());
             conversationRepository.save(conversation);
 
-            // Send AI response through WebSocket
             messagingTemplate.convertAndSendToUser(
                     customerUsername,
                     SUPPORT_DESTINATION,
@@ -97,6 +134,10 @@ public class AiSupportAsyncService {
                             exception.getMessage()
             );
 
+            // ==========================================
+            // FALLBACK TO HUMAN SUPPORT
+            // ==========================================
+
             try {
 
                 SupportConversation conversation =
@@ -104,18 +145,19 @@ public class AiSupportAsyncService {
                                 .orElse(null);
 
                 if (conversation == null ||
-                        !"AI_ACTIVE".equals(conversation.getStatus())) {
+                        !"AI_ACTIVE".equals(conversation.getStatus()) ||
+                        !"AI".equalsIgnoreCase(conversation.getSupportMode())) {
+
                     return;
                 }
 
-                // Escalate conversation to human support
                 conversation.setStatus("WAITING_FOR_AGENT");
                 conversation.setSupportMode("HUMAN");
+                conversation.setAssignedAgentId(null);
                 conversation.setUpdatedAt(getCurrentTime());
 
                 conversationRepository.save(conversation);
 
-                // Create fallback system message
                 SupportMessage systemMessage = new SupportMessage();
 
                 systemMessage.setConversationId(conversationId);
@@ -132,7 +174,6 @@ public class AiSupportAsyncService {
 
                 messageRepository.save(systemMessage);
 
-                // Notify customer through WebSocket
                 messagingTemplate.convertAndSendToUser(
                         customerUsername,
                         SUPPORT_DESTINATION,

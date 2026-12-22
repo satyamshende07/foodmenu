@@ -1,4 +1,3 @@
-
 import { useEffect, useState, useCallback } from "react";
 import { Client } from "@stomp/stompjs";
 
@@ -46,6 +45,15 @@ function SupportCentre() {
     };
 
     // ==========================================
+    // NORMALIZE CONVERSATION
+    // ==========================================
+
+    const normalizeConversation = (conversation) => ({
+        ...conversation,
+        id: conversation.id || conversation._id
+    });
+
+    // ==========================================
     // PREVENT DUPLICATE MESSAGES
     // ==========================================
 
@@ -88,26 +96,31 @@ function SupportCentre() {
 
         try {
 
-            setLoading(true);
-            setError("");
-
             const response = await getMySupportConversations();
             const data = extractData(response);
 
-            setConversations(
-                Array.isArray(data)
-                    ? data.map((conversation) => ({
-                        ...conversation,
-                        id: conversation.id || conversation._id
-                    }))
-                    : []
-            );
+            const updatedConversations = Array.isArray(data)
+                ? data.map(normalizeConversation)
+                : [];
+
+            setConversations(updatedConversations);
+
+            setSelectedConversation((previous) => {
+
+                if (!previous) return previous;
+
+                const updated = updatedConversations.find(
+                    (item) => item.id === previous.id
+                );
+
+                return updated
+                    ? { ...previous, ...updated }
+                    : previous;
+            });
 
         } catch (err) {
 
             console.error("Unable to load conversations:", err);
-
-            setError("Unable to load your conversations.");
 
         } finally {
             setLoading(false);
@@ -116,7 +129,9 @@ function SupportCentre() {
     }, []);
 
     useEffect(() => {
+
         loadConversations();
+
     }, [loadConversations]);
 
     // ==========================================
@@ -125,12 +140,7 @@ function SupportCentre() {
 
     const openConversation = async (conversation) => {
 
-        const conversationId = conversation.id || conversation._id;
-
-        const normalizedConversation = {
-            ...conversation,
-            id: conversationId
-        };
+        const normalizedConversation = normalizeConversation(conversation);
 
         setSelectedConversation(normalizedConversation);
 
@@ -141,7 +151,10 @@ function SupportCentre() {
 
         try {
 
-            const response = await getSupportMessages(conversationId);
+            const response = await getSupportMessages(
+                normalizedConversation.id
+            );
+
             const data = extractData(response);
 
             setMessages(
@@ -211,6 +224,22 @@ function SupportCentre() {
     };
 
     // ==========================================
+    // REFRESH SELECTED CONVERSATION STATUS
+    // ==========================================
+
+    useEffect(() => {
+
+        if (!selectedConversation?.id) return;
+
+        const interval = setInterval(() => {
+            loadConversations();
+        }, 5000);
+
+        return () => clearInterval(interval);
+
+    }, [selectedConversation?.id, loadConversations]);
+
+    // ==========================================
     // REAL-TIME WEBSOCKET CONNECTION
     // ==========================================
 
@@ -220,6 +249,8 @@ function SupportCentre() {
             setConnectionStatus("DISCONNECTED");
             return;
         }
+
+        const conversationId = selectedConversation.id;
 
         const token = localStorage.getItem("token");
 
@@ -270,20 +301,21 @@ function SupportCentre() {
                             const incomingMessage = JSON.parse(frame.body);
 
                             if (
-                                incomingMessage.conversationId !==
-                                selectedConversation.id
+                                incomingMessage.conversationId !== conversationId
                             ) {
                                 return;
                             }
 
-                            // Stop typing indicator when AI or agent replies
+                            // Stop AI typing indicator
                             if (
                                 incomingMessage.senderType === "AI" ||
-                                incomingMessage.senderType === "AGENT"
+                                incomingMessage.senderType === "AGENT" ||
+                                incomingMessage.messageType === "SYSTEM"
                             ) {
                                 setIsAiTyping(false);
                             }
 
+                            // Add incoming message
                             setMessages((previous) =>
                                 mergeMessages(
                                     previous,
@@ -291,19 +323,9 @@ function SupportCentre() {
                                 )
                             );
 
-                            setConversations((previous) =>
-                                previous.map((conversation) =>
-                                    conversation.id ===
-                                    selectedConversation.id
-                                        ? {
-                                            ...conversation,
-                                            updatedAt:
-                                                incomingMessage.createdAt ||
-                                                new Date().toISOString()
-                                        }
-                                        : conversation
-                                )
-                            );
+                            // Refresh conversation status
+                            // This detects automatic human escalation.
+                            loadConversations();
 
                         } catch (err) {
 
@@ -360,7 +382,7 @@ function SupportCentre() {
 
         };
 
-    }, [selectedConversation?.id]);
+    }, [selectedConversation?.id, loadConversations]);
 
     // ==========================================
     // SEND CUSTOMER MESSAGE
@@ -399,8 +421,9 @@ function SupportCentre() {
                 trimmedMessage
             );
 
-            // Fetch persisted messages as a fallback.
+            // Fetch persisted messages as fallback.
             // WebSocket messages are deduplicated.
+
             const response = await getSupportMessages(
                 selectedConversation.id
             );
@@ -437,19 +460,80 @@ function SupportCentre() {
     };
 
     // ==========================================
-    // DATE FORMAT
+    // INDIAN DATE AND TIME FORMAT
     // ==========================================
 
     const formatDate = (date) => {
 
         if (!date) return "Date unavailable";
 
-        return new Date(date).toLocaleString("en-IN", {
+        const parsedDate = new Date(date);
+
+        if (Number.isNaN(parsedDate.getTime())) {
+            return "Date unavailable";
+        }
+
+        return parsedDate.toLocaleString("en-IN", {
+            timeZone: "Asia/Kolkata",
             dateStyle: "medium",
             timeStyle: "short"
         });
 
     };
+
+    // ==========================================
+    // SUPPORT STATUS DISPLAY
+    // ==========================================
+
+    const getSupportStatusMessage = () => {
+
+        if (!selectedConversation) return null;
+
+        switch (selectedConversation.status) {
+
+            case "AI_ACTIVE":
+                return {
+                    type: "ai",
+                    title: "AI Assistant is active",
+                    description: "Our AI assistant is ready to help you."
+                };
+
+            case "WAITING_FOR_AGENT":
+                return {
+                    type: "waiting",
+                    title: "Connecting you to a support representative",
+                    description:
+                        "Your request has been forwarded to our support team. Please wait while an agent becomes available."
+                };
+
+            case "AGENT_ACTIVE":
+                return {
+                    type: "agent",
+                    title: "Human support agent connected",
+                    description:
+                        "A customer support representative has joined your conversation and will assist you."
+                };
+
+            case "RESOLVED":
+                return {
+                    type: "resolved",
+                    title: "Conversation resolved",
+                    description: "Your support conversation has been resolved."
+                };
+
+            case "CLOSED":
+                return {
+                    type: "closed",
+                    title: "Conversation closed",
+                    description: "This support conversation is closed."
+                };
+
+            default:
+                return null;
+        }
+    };
+
+    const supportStatus = getSupportStatusMessage();
 
     // ==========================================
     // UI
@@ -640,6 +724,46 @@ function SupportCentre() {
 
                             </div>
 
+                            {/* ==================================
+                                AI / HUMAN SUPPORT STATUS
+                            ================================== */}
+
+                            {supportStatus && (
+
+                                <div
+                                    className={`support-status-banner ${supportStatus.type}`}
+                                    role="status"
+                                    aria-live="polite"
+                                >
+
+                                    <div className="support-status-banner-icon">
+
+                                        {supportStatus.type === "waiting"
+                                            ? "⏳"
+                                            : supportStatus.type === "agent"
+                                                ? "👨‍💼"
+                                                : supportStatus.type === "ai"
+                                                    ? "🤖"
+                                                    : "✓"}
+
+                                    </div>
+
+                                    <div>
+
+                                        <strong>
+                                            {supportStatus.title}
+                                        </strong>
+
+                                        <p>
+                                            {supportStatus.description}
+                                        </p>
+
+                                    </div>
+
+                                </div>
+
+                            )}
+
                             {/* MESSAGES */}
 
                             <div className="support-history-messages">
@@ -671,20 +795,26 @@ function SupportCentre() {
                                                 `${msg.createdAt}-${index}`
                                             }
                                             className={`support-history-message ${
-                                                msg.senderType === "CUSTOMER"
-                                                    ? "customer"
-                                                    : "support"
+                                                String(msg.messageType || "").toUpperCase() === "SYSTEM"
+                                                    ? "system"
+                                                    : String(msg.senderType || "").toUpperCase() === "CUSTOMER"
+                                                        ? "customer"
+                                                        : String(msg.senderType || "").toUpperCase() === "AI"
+                                                            ? "ai"
+                                                            : String(msg.senderType || "").toUpperCase() === "AGENT"
+                                                                ? "agent"
+                                                                : "support"
                                             }`}
                                         >
 
                                             <small>
-
-                                                {msg.senderType === "CUSTOMER"
-                                                    ? "You"
-                                                    : msg.senderType === "AI"
-                                                        ? "AI Assistant"
-                                                        : "Support Agent"}
-
+                                                {String(msg.messageType || "").toUpperCase() === "SYSTEM"
+                                                    ? "System"
+                                                    : String(msg.senderType || "").toUpperCase() === "CUSTOMER"
+                                                        ? "You"
+                                                        : String(msg.senderType || "").toUpperCase() === "AI"
+                                                            ? "AI Assistant"
+                                                            : "Support Agent"}
                                             </small>
 
                                             <p>{msg.message}</p>
@@ -735,7 +865,13 @@ function SupportCentre() {
                                         onChange={(event) =>
                                             setMessage(event.target.value)
                                         }
-                                        placeholder="Write your message..."
+                                        placeholder={
+                                            selectedConversation.status === "WAITING_FOR_AGENT"
+                                                ? "Send a message while waiting..."
+                                                : selectedConversation.status === "AGENT_ACTIVE"
+                                                    ? "Message your support agent..."
+                                                    : "Write your message..."
+                                        }
                                         maxLength={2000}
                                         disabled={
                                             sending ||

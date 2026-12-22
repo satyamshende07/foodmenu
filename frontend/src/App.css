@@ -8472,3 +8472,512 @@ footer p {
   min-width: 0;
   flex: 1;
 }
+
+
+/* =========================================
+   CRAVE & CO. - ADMIN CUSTOMER SUPPORT
+========================================= */
+
+.admin-support-section {
+    width: 100%;
+    padding: 28px;
+    border: 1px solid rgba(218, 180, 112, 0.18);
+    border-radius: 22px;
+    background: linear-gradient(145deg, #1d1b18, #171614);
+    color: #f8f5ef;
+    box-sizing: border-box;
+}
+
+.admin-support-section .section-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 20px;
+    margin-bottom: 28px;
+}
+
+.admin-support-section .section-header h2 {
+    color: #e8c486;
+    font-size: 27px;
+    margin: 0 0 8px;
+}
+
+.admin-support-section .section-header p {
+    color: #b9b2a7;
+    font-size: 14px;
+    margin: 0;
+}
+
+/* Buttons */
+
+.admin-support-section button {
+    border: none;
+    border-radius: 10px;
+    padding: 11px 19px;
+    background: linear-gradient(135deg, #a83d50, #842c3d);
+    color: #fff;
+    font-weight: 600;
+    cursor: pointer;
+    transition: 0.25s ease;
+}
+
+.admin-support-section button:hover:not(:disabled) {
+    background: linear-gradient(135deg, #c05265, #96374a);
+    transform: translateY(-2px);
+}
+
+.admin-support-section button:disabled {
+    opacity: 0.5;
+    cursor: not-allowed;
+}
+
+/* Error */
+
+.admin-support-section .support-error {
+    padding: 14px 17px;
+    border: 1px solid #a94b4b;
+    border-radius: 10px;
+    background: #3b2020;
+    color: #ffd5d5;
+    margin-bottom: 20px;
+}
+
+/* Summary Cards */
+
+.support-summary {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 18px;
+    margin-bottom: 25px;
+}
+
+.support-summary .admin-card {
+    padding: 24px;
+    min-height: 125px;
+    border: 1px solid rgba(218, 180, 112, 0.2);
+    border-radius: 16px;
+    background: linear-gradient(145deg, #29241f, #201d19);
+    transition: 0.25s ease;
+}
+
+.support-summary .admin-card:hover {
+    border-color: #c6a46b;
+    transform: translateY(-3px);
+}
+
+.support-summary .admin-card h3 {
+    color: #dfbd83;
+    font-size: 15px;
+    margin: 0 0 17px;
+}
+
+.support-summary .admin-card h2 {
+    color: #fff;
+    font-size: 34px;
+    margin: 0;
+}
+
+/* Main Workspace */
+
+.support-workspace {
+    display: grid;
+    grid-template-columns: minmax(270px, 0.85fr) minmax(0, 1.6fr);
+    gap: 20px;
+    align-items: stretch;
+    min-width: 0;
+}
+
+/* Conversation List */
+
+.support-conversation-list {
+    min-width: 0;
+    padding: 20px;
+    border: 1px solid rgba(218, 180, 112, 0.2);
+    border-radius: 16px;
+    background: #211e1a;
+}
+
+.support-conversation-list h3 {
+    color: #e8c486;
+    font-size: 18px;
+    margin: 0 0 15px;
+}
+
+.support-assigned-heading {
+    margin-top: 30px !important;
+    padding-top: 22px;
+    border-top: 1px solid rgba(218, 180, 112, 0.15);
+}
+
+.support-conversation-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    width: 100%;
+    padding: 15px;
+    margin-bottom: 12px;
+    border: 1px solid rgba(218, 180, 112, 0.16);
+    border-radius: 12px;
+    background: #2b2620;
+    color: #f8f5ef;
+    text-align: left;
+    box-sizing: border-box;
+}
+
+.support-conversation-item strong {
+    display: block;
+    color: #f4d39c;
+    font-size: 14px;
+    margin-bottom: 8px;
+}
+
+.support-conversation-item small {
+    display: block;
+    color: #c5bdb0;
+    font-size: 12px;
+    margin-top: 5px;
+}
+
+.support-conversation-select {
+    cursor: pointer;
+}
+
+.support-conversation-select.selected {
+    border-color: #d7b474;
+    background: #403225;
+}
+
+.support-conversation-select > span:last-child {
+    color: #e8c486;
+    font-size: 12px;
+    font-weight: 700;
+}
+
+/* Chat Panel */
+
+.support-chat-panel {
+    display: flex;
+    flex-direction: column;
+    min-width: 0;
+    min-height: 570px;
+    overflow: hidden;
+    border: 1px solid rgba(218, 180, 112, 0.25);
+    border-radius: 16px;
+    background: #f8f2e8;
+    color: #29231d;
+}
+
+.support-chat-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 15px;
+    padding: 20px 22px;
+    background: linear-gradient(135deg, #493124, #35251e);
+    color: #fff;
+    border-bottom: 2px solid #d2ad72;
+}
+
+.support-chat-header h3 {
+    color: #f2d29c;
+    margin: 0 0 8px;
+    font-size: 17px;
+}
+
+.support-chat-header small {
+    color: #e1d0bc;
+    overflow-wrap: anywhere;
+    font-size: 12px;
+}
+
+/* Messages Area */
+
+.support-chat-messages {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    gap: 17px;
+    min-height: 380px;
+    max-height: 580px;
+    overflow-y: auto;
+    padding: 24px;
+    background: #f8f3eb;
+    scroll-behavior: smooth;
+}
+
+.support-chat-messages::-webkit-scrollbar {
+    width: 7px;
+}
+
+.support-chat-messages::-webkit-scrollbar-thumb {
+    background: #c4aa82;
+    border-radius: 10px;
+}
+
+.support-message {
+    width: fit-content;
+    max-width: 78%;
+    padding: 15px 18px;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
+    overflow-wrap: anywhere;
+}
+
+.support-message strong {
+    display: block;
+    font-size: 12px;
+    margin-bottom: 9px;
+    color: #705334;
+}
+
+.support-message p {
+    color: #29231d;
+    font-size: 14px;
+    line-height: 1.65;
+    margin: 0 0 10px;
+    white-space: pre-wrap;
+}
+
+.support-message small {
+    display: block;
+    color: #766d61;
+    font-size: 11px;
+    text-align: right;
+}
+
+/* Customer Message */
+
+.support-message-customer {
+    align-self: flex-start;
+    background: #ffffff;
+    border: 1px solid #e7dfd2;
+    border-bottom-left-radius: 4px;
+}
+
+/* AI Message */
+
+.support-message-ai {
+    align-self: flex-start;
+    background: #eee5d5;
+    border-bottom-left-radius: 4px;
+}
+
+/* Admin / Support Agent Message */
+
+.support-message-agent {
+    align-self: flex-end;
+    background: #f0dfbd;
+    border: 1px solid #dfc18c;
+    border-bottom-right-radius: 4px;
+}
+
+/* System Message */
+
+.support-message-system {
+    align-self: center;
+    max-width: 90%;
+    background: #dff5e9;
+    border: 1px solid #b8e5ce;
+    border-radius: 12px;
+}
+
+.support-message-system strong,
+.support-message-system p,
+.support-message-system small {
+    color: #245d43;
+}
+
+/* Reply Form */
+
+.support-reply-form {
+    display: flex;
+    align-items: flex-end;
+    gap: 12px;
+    padding: 17px;
+    border-top: 1px solid #e2d6c4;
+    background: #fffaf2;
+}
+
+.support-reply-form textarea {
+    flex: 1;
+    min-width: 0;
+    min-height: 55px;
+    max-height: 130px;
+    resize: vertical;
+    padding: 14px;
+    border: 1px solid #d7c6a9;
+    border-radius: 12px;
+    outline: none;
+    background: #fff;
+    color: #29231d;
+    font-size: 14px;
+    font-family: inherit;
+    box-sizing: border-box;
+}
+
+.support-reply-form textarea:focus {
+    border-color: #b18b50;
+    box-shadow: 0 0 0 3px rgba(177, 139, 80, 0.15);
+}
+
+.support-reply-form button {
+    min-height: 48px;
+    white-space: nowrap;
+}
+
+/* Closed Conversation */
+
+.support-closed-notice {
+    padding: 18px;
+    margin: 0;
+    text-align: center;
+    color: #72552e;
+    background: #f4ead8;
+    border-top: 1px solid #e4d5bd;
+    font-size: 13px;
+}
+
+/* Empty Chat */
+
+.support-empty-chat {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 35px;
+    text-align: center;
+}
+
+.support-empty-chat h3 {
+    color: #74552f;
+    margin-bottom: 10px;
+}
+
+.support-empty-chat p {
+    color: #776e63;
+    line-height: 1.6;
+}
+
+/* Responsive */
+
+@media (max-width: 1000px) {
+    .support-workspace {
+        grid-template-columns: 1fr;
+    }
+
+    .support-chat-panel {
+        min-height: 500px;
+    }
+}
+
+@media (max-width: 600px) {
+    .admin-support-section {
+        padding: 15px;
+    }
+
+    .admin-support-section .section-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .support-summary {
+        grid-template-columns: 1fr;
+    }
+
+    .support-chat-header {
+        align-items: flex-start;
+        flex-direction: column;
+    }
+
+    .support-message {
+        max-width: 92%;
+    }
+
+    .support-chat-messages {
+        padding: 15px;
+    }
+
+    .support-reply-form {
+        flex-direction: column;
+        align-items: stretch;
+    }
+
+    .support-reply-form button {
+        width: 100%;
+    }
+}
+
+
+/* =========================================
+   DISTINCT SUPPORT MESSAGE COLORS
+========================================= */
+
+/* Customer - White */
+.support-message-customer {
+    align-self: flex-start;
+    background: #ffffff !important;
+    border: 1px solid #dedede !important;
+    border-left: 4px solid #8b9bab !important;
+    border-radius: 14px 14px 14px 4px;
+}
+
+.support-message-customer strong {
+    color: #526477 !important;
+}
+
+/* Admin / Support Agent - Gold */
+.support-message-agent {
+    align-self: flex-end;
+    background: #f5e4bd !important;
+    border: 1px solid #dfbd7c !important;
+    border-right: 4px solid #bd914b !important;
+    border-radius: 14px 14px 4px 14px;
+}
+
+.support-message-agent strong {
+    color: #80551e !important;
+}
+
+/* System - Green */
+.support-message-system {
+    align-self: center;
+    max-width: 90%;
+    background: #e2f5e9 !important;
+    border: 1px solid #a9dabb !important;
+    border-left: 4px solid #39976a !important;
+    border-radius: 12px;
+}
+
+.support-message-system strong,
+.support-message-system p,
+.support-message-system small {
+    color: #245c40 !important;
+}
+
+/* Consistent message appearance */
+.support-message {
+    padding: 16px 19px;
+    transition: box-shadow 0.2s ease;
+}
+
+.support-message:hover {
+    box-shadow: 0 5px 15px rgba(0, 0, 0, 0.09);
+}
+
+.support-message strong::before {
+    margin-right: 7px;
+}
+
+.support-message-customer strong::before {
+    content: "👤";
+}
+
+.support-message-agent strong::before {
+    content: "🎧";
+}
+
+.support-message-system strong::before {
+    content: "🔔";
+}

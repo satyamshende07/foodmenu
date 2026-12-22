@@ -1,4 +1,3 @@
-
 package com.example.foodmenu.service;
 
 import com.example.foodmenu.entity.Order;
@@ -42,15 +41,37 @@ public class SupportService {
 
     private static final String SUPPORT_DESTINATION = "/queue/support";
 
-    // ==========================================
-    // INDIAN STANDARD TIME
-    // ==========================================
-
     private static final ZoneId INDIA_ZONE =
             ZoneId.of("Asia/Kolkata");
 
     private LocalDateTime getCurrentTime() {
         return LocalDateTime.now(INDIA_ZONE);
+    }
+
+    // ==========================================
+    // ROLE VALIDATION
+    // ==========================================
+
+    private boolean isSupportStaff(User user) {
+        return "ADMIN".equalsIgnoreCase(user.getRole())
+                || "SUPPORT_AGENT".equalsIgnoreCase(user.getRole());
+    }
+
+    private User getUser(String username) {
+        return userRepository.findByUsername(username)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.NOT_FOUND,
+                        "User not found"
+                ));
+    }
+
+    private void validateSupportStaff(User user) {
+        if (!isSupportStaff(user)) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only admins and support agents can perform this action"
+            );
+        }
     }
 
     // ==========================================
@@ -80,13 +101,9 @@ public class SupportService {
             String username,
             String orderId) {
 
-        User customer = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Customer not found"
-                ));
+        User customer = getUser(username);
 
-        if (!"USER".equals(customer.getRole())) {
+        if (!"USER".equalsIgnoreCase(customer.getRole())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only customers can start support conversations"
@@ -135,13 +152,9 @@ public class SupportService {
 
     public List<SupportConversation> getMyConversations(String username) {
 
-        User customer = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Customer not found"
-                ));
+        User customer = getUser(username);
 
-        if (!"USER".equals(customer.getRole())) {
+        if (!"USER".equalsIgnoreCase(customer.getRole())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only customers can access their conversations"
@@ -162,13 +175,9 @@ public class SupportService {
             String conversationId,
             String message) {
 
-        User customer = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Customer not found"
-                ));
+        User customer = getUser(username);
 
-        if (!"USER".equals(customer.getRole())) {
+        if (!"USER".equalsIgnoreCase(customer.getRole())) {
             throw new ResponseStatusException(
                     HttpStatus.FORBIDDEN,
                     "Only customers can send customer messages"
@@ -218,16 +227,12 @@ public class SupportService {
 
         messageRepository.save(customerMessage);
 
-        // Send customer message to customer immediately
         sendRealtimeMessage(username, customerMessage);
 
-        // Notify assigned agent, if available
+        // Notify assigned admin or support agent.
         if (conversation.getAssignedAgentId() != null) {
 
-            userRepository.findAll().stream()
-                    .filter(user -> conversation.getAssignedAgentId()
-                            .equals(user.getId()))
-                    .findFirst()
+            userRepository.findById(conversation.getAssignedAgentId())
                     .ifPresent(agent ->
                             sendRealtimeMessage(
                                     agent.getUsername(),
@@ -239,7 +244,7 @@ public class SupportService {
         conversation.setUpdatedAt(now);
         conversationRepository.save(conversation);
 
-        // Generate AI response in the background
+        // Generate AI response only while AI is handling the conversation.
         if ("AI_ACTIVE".equals(conversation.getStatus())
                 && "AI".equalsIgnoreCase(conversation.getSupportMode())) {
 
@@ -255,17 +260,77 @@ public class SupportService {
 
     // ==========================================
     // GET CONVERSATION MESSAGES
+    // CUSTOMER, ADMIN AND ASSIGNED AGENT
     // ==========================================
 
     public List<SupportMessage> getConversationMessages(
             String username,
             String conversationId) {
 
-        User customer = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Customer not found"
-                ));
+        User user = getUser(username);
+
+        SupportConversation conversation =
+                conversationRepository.findById(conversationId)
+                        .orElseThrow(() -> new ResponseStatusException(
+                                HttpStatus.NOT_FOUND,
+                                "Conversation not found"
+                        ));
+
+        boolean isCustomer =
+                "USER".equalsIgnoreCase(user.getRole())
+                        && user.getId().equals(conversation.getCustomerId());
+
+        boolean isAdmin =
+                "ADMIN".equalsIgnoreCase(user.getRole());
+
+        boolean isAssignedAgent =
+                "SUPPORT_AGENT".equalsIgnoreCase(user.getRole())
+                        && user.getId().equals(conversation.getAssignedAgentId());
+
+        if (!isCustomer && !isAdmin && !isAssignedAgent) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "You cannot access this conversation"
+            );
+        }
+
+        return messageRepository
+                .findAllByConversationIdOrderByCreatedAtAsc(conversationId);
+    }
+
+    // ==========================================
+    // GET WAITING CONVERSATIONS
+    // ADMIN AND SUPPORT AGENT
+    // ==========================================
+
+    public List<SupportConversation> getWaitingConversations(
+            String username) {
+
+        User user = getUser(username);
+
+        validateSupportStaff(user);
+
+        return conversationRepository.findAllByStatus(
+                "WAITING_FOR_AGENT"
+        );
+    }
+
+    // ==========================================
+    // CUSTOMER REQUESTS HUMAN AGENT
+    // ==========================================
+
+    public SupportConversation requestHumanAgent(
+            String username,
+            String conversationId) {
+
+        User customer = getUser(username);
+
+        if (!"USER".equalsIgnoreCase(customer.getRole())) {
+            throw new ResponseStatusException(
+                    HttpStatus.FORBIDDEN,
+                    "Only customers can request human support"
+            );
+        }
 
         SupportConversation conversation =
                 conversationRepository.findById(conversationId)
@@ -281,56 +346,49 @@ public class SupportService {
             );
         }
 
-        return messageRepository
-                .findAllByConversationIdOrderByCreatedAtAsc(conversationId);
-    }
+        if ("CLOSED".equals(conversation.getStatus())
+                || "RESOLVED".equals(conversation.getStatus())) {
 
-    // ==========================================
-    // GET WAITING CONVERSATIONS FOR AGENTS
-    // ==========================================
-
-    public List<SupportConversation> getWaitingConversations(
-            String username) {
-
-        User agent = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Support agent not found"
-                ));
-
-        if (!"SUPPORT_AGENT".equals(agent.getRole())) {
             throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only support agents can access this queue"
+                    HttpStatus.BAD_REQUEST,
+                    "This conversation is already closed"
             );
         }
 
-        return conversationRepository.findAllByStatus(
-                "WAITING_FOR_AGENT"
-        );
+        if ("AGENT_ACTIVE".equals(conversation.getStatus())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "A human agent is already handling this conversation"
+            );
+        }
+
+        if ("WAITING_FOR_AGENT".equals(conversation.getStatus())) {
+            return conversation;
+        }
+
+        conversation.setStatus("WAITING_FOR_AGENT");
+        conversation.setSupportMode("HUMAN");
+        conversation.setAssignedAgentId(null);
+        conversation.setUpdatedAt(getCurrentTime());
+
+        return conversationRepository.save(conversation);
     }
 
     // ==========================================
     // ACCEPT SUPPORT CONVERSATION
+    // ADMIN AND SUPPORT AGENT
     // ==========================================
 
     public SupportConversation acceptConversation(
             String username,
             String conversationId) {
 
-        User agent = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Support agent not found"
-                ));
+        User agent = getUser(username);
 
-        if (!"SUPPORT_AGENT".equals(agent.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only support agents can accept conversations"
-            );
-        }
+        validateSupportStaff(agent);
 
+        // Atomic update prevents two staff members
+        // from accepting the same conversation.
         Query query = new Query(
                 Criteria.where("_id").is(conversationId)
                         .and("status").is("WAITING_FOR_AGENT")
@@ -358,11 +416,35 @@ public class SupportService {
             );
         }
 
+        // Notify customer that a human has accepted the conversation.
+        SupportMessage systemMessage = new SupportMessage();
+
+        systemMessage.setConversationId(conversationId);
+        systemMessage.setSenderId(agent.getId());
+        systemMessage.setSenderType("AGENT");
+        systemMessage.setMessage(
+                "A customer support representative has joined the conversation."
+        );
+        systemMessage.setMessageType("SYSTEM");
+        systemMessage.setCreatedAt(getCurrentTime());
+
+        messageRepository.save(systemMessage);
+
+        userRepository.findById(conversation.getCustomerId())
+                .ifPresent(customer ->
+                        sendRealtimeMessage(
+                                customer.getUsername(),
+                                systemMessage
+                        )
+                );
+
+        sendRealtimeMessage(username, systemMessage);
+
         return conversation;
     }
 
     // ==========================================
-    // SEND AGENT MESSAGE
+    // SEND ADMIN / SUPPORT AGENT MESSAGE
     // ==========================================
 
     public SupportMessage sendAgentMessage(
@@ -370,18 +452,9 @@ public class SupportService {
             String conversationId,
             String message) {
 
-        User agent = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Support agent not found"
-                ));
+        User agent = getUser(username);
 
-        if (!"SUPPORT_AGENT".equals(agent.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only support agents can send agent messages"
-            );
-        }
+        validateSupportStaff(agent);
 
         SupportConversation conversation =
                 conversationRepository.findById(conversationId)
@@ -425,11 +498,8 @@ public class SupportService {
         conversation.setUpdatedAt(getCurrentTime());
         conversationRepository.save(conversation);
 
-        // Send agent response to customer
-        userRepository.findAll().stream()
-                .filter(user -> conversation.getCustomerId()
-                        .equals(user.getId()))
-                .findFirst()
+        // Send admin/agent response to customer.
+        userRepository.findById(conversation.getCustomerId())
                 .ifPresent(customer ->
                         sendRealtimeMessage(
                                 customer.getUsername(),
@@ -437,31 +507,23 @@ public class SupportService {
                         )
                 );
 
-        // Send to agent's own session
+        // Send message to staff member's own session.
         sendRealtimeMessage(username, supportMessage);
 
         return supportMessage;
     }
 
     // ==========================================
-    // GET AGENT'S ASSIGNED CONVERSATIONS
+    // GET STAFF MEMBER'S ASSIGNED CONVERSATIONS
+    // ADMIN AND SUPPORT AGENT
     // ==========================================
 
     public List<SupportConversation> getMyAssignedConversations(
             String username) {
 
-        User agent = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Support agent not found"
-                ));
+        User agent = getUser(username);
 
-        if (!"SUPPORT_AGENT".equals(agent.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only support agents can access assigned conversations"
-            );
-        }
+        validateSupportStaff(agent);
 
         return conversationRepository.findAllByAssignedAgentId(
                 agent.getId()
@@ -470,24 +532,16 @@ public class SupportService {
 
     // ==========================================
     // RESOLVE CONVERSATION
+    // ADMIN AND SUPPORT AGENT
     // ==========================================
 
     public SupportConversation resolveConversation(
             String username,
             String conversationId) {
 
-        User agent = userRepository.findByUsername(username)
-                .orElseThrow(() -> new ResponseStatusException(
-                        HttpStatus.NOT_FOUND,
-                        "Support agent not found"
-                ));
+        User agent = getUser(username);
 
-        if (!"SUPPORT_AGENT".equals(agent.getRole())) {
-            throw new ResponseStatusException(
-                    HttpStatus.FORBIDDEN,
-                    "Only support agents can resolve conversations"
-            );
-        }
+        validateSupportStaff(agent);
 
         SupportConversation conversation =
                 conversationRepository.findById(conversationId)
@@ -513,6 +567,33 @@ public class SupportService {
         conversation.setStatus("RESOLVED");
         conversation.setUpdatedAt(getCurrentTime());
 
-        return conversationRepository.save(conversation);
+        SupportConversation savedConversation =
+                conversationRepository.save(conversation);
+
+        // Notify customer that the conversation has been resolved.
+        SupportMessage systemMessage = new SupportMessage();
+
+        systemMessage.setConversationId(conversationId);
+        systemMessage.setSenderId(agent.getId());
+        systemMessage.setSenderType("AGENT");
+        systemMessage.setMessage(
+                "Your support conversation has been resolved. Thank you for contacting Crave & Co."
+        );
+        systemMessage.setMessageType("SYSTEM");
+        systemMessage.setCreatedAt(getCurrentTime());
+
+        messageRepository.save(systemMessage);
+
+        userRepository.findById(conversation.getCustomerId())
+                .ifPresent(customer ->
+                        sendRealtimeMessage(
+                                customer.getUsername(),
+                                systemMessage
+                        )
+                );
+
+        sendRealtimeMessage(username, systemMessage);
+
+        return savedConversation;
     }
 }

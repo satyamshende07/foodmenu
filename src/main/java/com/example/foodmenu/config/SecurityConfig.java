@@ -118,7 +118,6 @@ public class SecurityConfig {
                                 "/delivery-partner-ratings"
                         ).hasRole("ADMIN")
 
-
                         // Food Reviews
                         .requestMatchers(HttpMethod.GET, "/reviews/food/**").permitAll()
                         .requestMatchers(HttpMethod.POST, "/reviews").hasRole("USER")
@@ -129,36 +128,53 @@ public class SecurityConfig {
                         .requestMatchers("/wishlist/**").hasRole("USER")
 
                         // Complaints
-                        .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**").hasRole("ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/complaints/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.GET, "/complaints", "/complaints/**")
+                        .hasRole("ADMIN")
+
+                        .requestMatchers(HttpMethod.PUT, "/complaints/**")
+                        .hasRole("ADMIN")
 
                         // Users
                         .requestMatchers(HttpMethod.GET, "/users").hasRole("ADMIN")
+
                         .requestMatchers(
                                 HttpMethod.POST,
                                 "/users/support-agents"
                         ).hasRole("ADMIN")
-                        .requestMatchers("/users/availability/**").hasRole("DELIVERY_PARTNER")
-                        .requestMatchers("/admin/delivery-partners/**").hasRole("ADMIN")
+
+                        .requestMatchers("/users/availability/**")
+                        .hasRole("DELIVERY_PARTNER")
+
+                        .requestMatchers("/admin/delivery-partners/**")
+                        .hasRole("ADMIN")
+
                         // Orders
-                        .requestMatchers(HttpMethod.PUT, "/orders/*/status").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/orders/*/status")
+                        .hasRole("ADMIN")
+
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/orders/*/assign-delivery-partner"
                         ).hasRole("ADMIN")
+
                         .requestMatchers(
                                 HttpMethod.PUT,
                                 "/orders/*/delivery-status"
                         ).hasRole("DELIVERY_PARTNER")
+
                         .requestMatchers(HttpMethod.PUT, "/orders/*/cancel")
                         .hasAnyRole("USER", "ADMIN")
+
                         .requestMatchers(HttpMethod.GET, "/orders/my-orders")
                         .hasAnyRole("USER", "ADMIN")
+
                         .requestMatchers(
                                 HttpMethod.GET,
                                 "/orders/delivery-partner/my-orders"
                         ).hasRole("DELIVERY_PARTNER")
-                        .requestMatchers(HttpMethod.GET, "/orders").hasRole("ADMIN")
+
+                        .requestMatchers(HttpMethod.GET, "/orders")
+                        .hasRole("ADMIN")
 
                         // CraveTogether - Dining Groups
                         .requestMatchers("/dining-groups/**")
@@ -171,8 +187,12 @@ public class SecurityConfig {
                                 "/v3/api-docs/**"
                         ).permitAll()
 
+                        // WebSocket
                         .requestMatchers("/ws", "/ws/**").permitAll()
-                        .requestMatchers("/support/agent/**").hasRole("SUPPORT_AGENT")
+
+                        // Customer Support - ADMIN and SUPPORT_AGENT
+                        .requestMatchers("/support/agent/**")
+                        .hasAnyRole("ADMIN", "SUPPORT_AGENT")
 
                         // Everything else requires authentication
                         .anyRequest().authenticated()

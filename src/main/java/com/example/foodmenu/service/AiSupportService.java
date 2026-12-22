@@ -6,6 +6,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.util.Locale;
 import java.util.Map;
 
 @Service
@@ -17,13 +18,84 @@ public class AiSupportService {
     @Value("${ollama.model}")
     private String model;
 
+    private static final String ESCALATION_MARKER =
+            "[ESCALATE_TO_HUMAN]";
+
+    // ==========================================
+    // DETECT DIRECT HUMAN SUPPORT REQUEST
+    // ==========================================
+
+    public boolean isHumanSupportRequest(String customerMessage) {
+
+        if (customerMessage == null || customerMessage.isBlank()) {
+            return false;
+        }
+
+        String message = customerMessage
+                .toLowerCase(Locale.ROOT)
+                .replaceAll("[^a-z0-9\\s]", " ")
+                .replaceAll("\\s+", " ")
+                .trim();
+
+        String[] humanSupportKeywords = {
+                "human support",
+                "human agent",
+                "talk to human",
+                "speak to human",
+                "real person",
+                "real human",
+                "live agent",
+                "support agent",
+                "customer support representative",
+                "customer service representative",
+                "talk to agent",
+                "speak to agent",
+                "talk to customer support",
+                "speak to customer support",
+                "connect me to support",
+                "connect me with support",
+                "connect me to an agent",
+                "connect me with an agent",
+                "transfer me to an agent",
+                "transfer me to support",
+                "representative",
+                "i want human support",
+                "i need human support",
+                "i want to talk to someone",
+                "i need to talk to someone",
+                "i want a real person",
+                "i need a real person",
+                "i don't want to talk to ai",
+                "i do not want to talk to ai",
+                "stop ai"
+        };
+
+        for (String keyword : humanSupportKeywords) {
+
+            if (message.contains(keyword)) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    // ==========================================
+    // GENERATE AI RESPONSE
+    // ==========================================
+
     public String generateResponse(String customerMessage) {
+
+        if (isHumanSupportRequest(customerMessage)) {
+            return ESCALATION_MARKER;
+        }
 
         String systemPrompt = """
                 You are the official AI customer support assistant
                 for Crave & Co., an online food ordering platform.
 
                 Your responsibilities:
+
                 1. Answer food menu questions.
                 2. Help customers with general order questions.
                 3. Explain payment methods.
@@ -31,13 +103,32 @@ public class AiSupportService {
                 5. Be friendly, polite and professional.
 
                 Important rules:
+
                 - Never invent an order status.
                 - Never invent payment information.
                 - Never promise refunds.
                 - Never request passwords or OTPs.
-                - If the customer needs account-specific assistance,
-                  recommend human support.
+                - Never claim that an order has been cancelled
+                  or refunded without verified information.
+                - If the customer needs account-specific assistance
+                  that you cannot provide, escalate to a human agent.
+                - If a customer has a complaint that requires
+                  human intervention, escalate to a human agent.
+                - If you cannot confidently answer a question,
+                  escalate to a human agent.
+                - Do not invent information to answer a question.
                 - Keep answers clear and concise.
+
+                HUMAN ESCALATION RULE:
+
+                If you cannot properly resolve the customer's request
+                and human support is required, respond with ONLY:
+
+                [ESCALATE_TO_HUMAN]
+
+                Do not include any additional text with this marker.
+
+                Otherwise, provide a helpful customer support response.
                 """;
 
         Map<String, Object> request = Map.of(
@@ -77,6 +168,12 @@ public class AiSupportService {
             );
         }
 
-        return content.toString().trim();
+        String aiResponse = content.toString().trim();
+
+        if (aiResponse.contains(ESCALATION_MARKER)) {
+            return ESCALATION_MARKER;
+        }
+
+        return aiResponse;
     }
 }

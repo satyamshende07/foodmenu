@@ -49,6 +49,16 @@ const [foodData, setFoodData] = useState({
   const [complaints, setComplaints] = useState([]);
   const [reservations, setReservations] = useState([]);
 
+  // Customer Support States
+  const [waitingSupportConversations, setWaitingSupportConversations] = useState([]);
+  const [assignedSupportConversations, setAssignedSupportConversations] = useState([]);
+  const [selectedSupportConversation, setSelectedSupportConversation] = useState(null);
+  const [supportMessages, setSupportMessages] = useState([]);
+  const [supportReply, setSupportReply] = useState("");
+  const [supportLoading, setSupportLoading] = useState(false);
+  const [supportActionLoading, setSupportActionLoading] = useState(false);
+  const [supportError, setSupportError] = useState("");
+
   // Delivery Partner States
   const [deliveryPartners, setDeliveryPartners] = useState([]);
   const [showPartnerForm, setShowPartnerForm] = useState(false);
@@ -274,6 +284,152 @@ const handleFoodSubmit = async (e) => {
     }
   };
 
+  // ==========================================
+  // CUSTOMER SUPPORT MANAGEMENT
+  // ==========================================
+
+  const fetchSupportData = async () => {
+    try {
+      setSupportError("");
+      const [queueResponse, assignedResponse] = await Promise.all([
+        api.get("/support/agent/queue"),
+        api.get("/support/agent/conversations/my"),
+      ]);
+
+      setWaitingSupportConversations(queueResponse.data || []);
+      setAssignedSupportConversations(assignedResponse.data || []);
+    } catch (error) {
+      console.error("Failed to fetch support conversations:", error);
+      setSupportError(
+        error.response?.data?.message ||
+        "Unable to load customer support conversations."
+      );
+    }
+  };
+
+  useEffect(() => {
+    if (activeSection !== "support") return undefined;
+
+    setSupportLoading(true);
+    fetchSupportData().finally(() => setSupportLoading(false));
+
+    // Refresh the queue periodically while the support section is open.
+    const intervalId = window.setInterval(() => {
+      fetchSupportData();
+    }, 10000);
+
+    return () => window.clearInterval(intervalId);
+  }, [activeSection]);
+
+  const handleSelectSupportConversation = async (conversation) => {
+    setSelectedSupportConversation(conversation);
+    setSupportMessages([]);
+    setSupportError("");
+
+    try {
+      const response = await api.get(
+        `/support/conversations/${conversation.id}/messages`
+      );
+      setSupportMessages(response.data || []);
+    } catch (error) {
+      console.error("Failed to load support messages:", error);
+      setSupportError(
+        error.response?.data?.message ||
+        "Unable to load conversation messages."
+      );
+    }
+  };
+
+  const handleAcceptSupportConversation = async (conversation) => {
+    try {
+      setSupportActionLoading(true);
+      const response = await api.put(
+        `/support/agent/conversations/${conversation.id}/accept`
+      );
+
+      await fetchSupportData();
+      await handleSelectSupportConversation(response.data);
+    } catch (error) {
+      console.error("Failed to accept support conversation:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to accept this conversation. It may already have been accepted."
+      );
+      await fetchSupportData();
+    } finally {
+      setSupportActionLoading(false);
+    }
+  };
+
+  const handleSendSupportReply = async (event) => {
+    event.preventDefault();
+
+    if (!selectedSupportConversation || !supportReply.trim()) return;
+
+    try {
+      setSupportActionLoading(true);
+      const response = await api.post(
+        `/support/agent/conversations/${selectedSupportConversation.id}/messages`,
+        { message: supportReply.trim() }
+      );
+
+      setSupportMessages((previous) => [...previous, response.data]);
+      setSupportReply("");
+      await fetchSupportData();
+    } catch (error) {
+      console.error("Failed to send support reply:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to send your reply. Please try again."
+      );
+    } finally {
+      setSupportActionLoading(false);
+    }
+  };
+
+  const handleResolveSupportConversation = async () => {
+    if (!selectedSupportConversation) return;
+
+    const confirmed = window.confirm(
+      "Are you sure you want to resolve this support conversation?"
+    );
+    if (!confirmed) return;
+
+    try {
+      setSupportActionLoading(true);
+      const response = await api.put(
+        `/support/agent/conversations/${selectedSupportConversation.id}/resolve`
+      );
+
+      setSelectedSupportConversation(response.data);
+      await handleSelectSupportConversation(response.data);
+      await fetchSupportData();
+      alert("Support conversation resolved successfully.");
+    } catch (error) {
+      console.error("Failed to resolve support conversation:", error);
+      alert(
+        error.response?.data?.message ||
+        "Unable to resolve this conversation."
+      );
+    } finally {
+      setSupportActionLoading(false);
+    }
+  };
+
+  const getSupportCustomerName = (customerId) => {
+    const customer = users.find((user) => user.id === customerId);
+    return customer?.username || customerId || "Customer";
+  };
+
+  const formatSupportMessageTime = (date) => {
+    if (!date) return "";
+    return new Date(date).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      dateStyle: "medium",
+      timeStyle: "short",
+    });
+  };
+
   // Update Complaint Status
   const handleStatusChange = async (id, newStatus) => {
     try {
@@ -471,6 +627,7 @@ const getPartnerRatingSummary = (partnerId) => {
             { id: "reservations", label: "Reservations", icon: "📅" },
             { id: "feedback", label: "Food Feedback", icon: "💬" },
             { id: "delivery-ratings", label: "Delivery Partner Ratings", icon: "⭐" },
+            { id: "support", label: "Customer Support", icon: "🎧" },
             { id: "complaints", label: "Complaints", icon: "⚠️" },
           ].map((item) => (
             <button key={item.id} type="button"
@@ -516,6 +673,11 @@ const getPartnerRatingSummary = (partnerId) => {
         <div className="admin-card">
           <h3>Total Complaints</h3>
           <h2>{complaints.length}</h2>
+        </div>
+
+        <div className="admin-card">
+          <h3>Waiting Support Chats</h3>
+          <h2>{waitingSupportConversations.length}</h2>
         </div>
 
         <div className="admin-card">
@@ -1251,6 +1413,157 @@ const getPartnerRatingSummary = (partnerId) => {
 
           </div>
 
+        </div>
+      )}
+
+      {activeSection === "support" && (
+        <div className="admin-section admin-support-section">
+          <div className="section-header">
+            <div>
+              <h2>Customer Support</h2>
+              <p>Manage AI-escalated conversations and assist customers.</p>
+            </div>
+            <button type="button" onClick={fetchSupportData} disabled={supportLoading}>
+              {supportLoading ? "Refreshing..." : "Refresh"}
+            </button>
+          </div>
+
+          {supportError && <p className="support-error">{supportError}</p>}
+
+          <div className="support-summary">
+            <div className="admin-card">
+              <h3>Waiting for Staff</h3>
+              <h2>{waitingSupportConversations.length}</h2>
+            </div>
+            <div className="admin-card">
+              <h3>Assigned to Me</h3>
+              <h2>{assignedSupportConversations.filter((item) => item.status === "AGENT_ACTIVE").length}</h2>
+            </div>
+          </div>
+
+          <div className="support-workspace">
+            <div className="support-conversation-list">
+              <h3>Waiting Queue</h3>
+              {waitingSupportConversations.length === 0 ? (
+                <p>No conversations waiting.</p>
+              ) : (
+                waitingSupportConversations.map((conversation) => (
+                  <div className="support-conversation-item" key={conversation.id}>
+                    <div>
+                      <strong>{getSupportCustomerName(conversation.customerId)}</strong>
+                      <small>Order: {conversation.orderId || "General enquiry"}</small>
+                      <small>Status: {conversation.status}</small>
+                    </div>
+                    <button
+                      type="button"
+                      disabled={supportActionLoading}
+                      onClick={() => handleAcceptSupportConversation(conversation)}
+                    >
+                      Accept
+                    </button>
+                  </div>
+                ))
+              )}
+
+              <h3 className="support-assigned-heading">My Conversations</h3>
+              {assignedSupportConversations.length === 0 ? (
+                <p>No conversations assigned to you.</p>
+              ) : (
+                assignedSupportConversations.map((conversation) => (
+                  <button
+                    type="button"
+                    className={`support-conversation-item support-conversation-select ${selectedSupportConversation?.id === conversation.id ? "selected" : ""}`}
+                    key={conversation.id}
+                    onClick={() => handleSelectSupportConversation(conversation)}
+                  >
+                    <span>
+                      <strong>{getSupportCustomerName(conversation.customerId)}</strong>
+                      <small>Order: {conversation.orderId || "General enquiry"}</small>
+                      <small>Status: {conversation.status}</small>
+                    </span>
+                    <span>Open</span>
+                  </button>
+                ))
+              )}
+            </div>
+
+            <div className="support-chat-panel">
+              {!selectedSupportConversation ? (
+                <div className="support-empty-chat">
+                  <h3>Select a conversation</h3>
+                  <p>Accept a waiting conversation or open one assigned to you.</p>
+                </div>
+              ) : (
+                <>
+                  <div className="support-chat-header">
+                    <div>
+                      <h3>{getSupportCustomerName(selectedSupportConversation.customerId)}</h3>
+                      <small>
+                        Conversation: {selectedSupportConversation.id}
+                        {" · "}{selectedSupportConversation.status}
+                      </small>
+                    </div>
+                    {selectedSupportConversation.status === "AGENT_ACTIVE" && (
+                      <button
+                        type="button"
+                        disabled={supportActionLoading}
+                        onClick={handleResolveSupportConversation}
+                      >
+                        Resolve Conversation
+                      </button>
+                    )}
+                  </div>
+
+                  <div className="support-chat-messages">
+                    {supportMessages.length === 0 ? (
+                      <p>No messages in this conversation.</p>
+                    ) : (
+                      supportMessages.map((message) => (
+                        <div
+                          key={message.id}
+                          className={`support-message support-message-${(message.senderType || "system").toLowerCase()}`}
+                        >
+                          <strong>
+                            {message.senderType === "CUSTOMER"
+                              ? "Customer"
+                              : message.senderType === "AI"
+                                ? "AI Assistant"
+                                : message.messageType === "SYSTEM"
+                                  ? "System"
+                                  : "Support"}
+                          </strong>
+                          <p>{message.message}</p>
+                          <small>{formatSupportMessageTime(message.createdAt)}</small>
+                        </div>
+                      ))
+                    )}
+                  </div>
+
+                  {selectedSupportConversation.status === "AGENT_ACTIVE" ? (
+                    <form className="support-reply-form" onSubmit={handleSendSupportReply}>
+                      <textarea
+                        value={supportReply}
+                        onChange={(event) => setSupportReply(event.target.value)}
+                        placeholder="Type your reply to the customer..."
+                        rows="3"
+                        required
+                      />
+                      <button
+                        type="submit"
+                        disabled={supportActionLoading || !supportReply.trim()}
+                      >
+                        {supportActionLoading ? "Sending..." : "Send Reply"}
+                      </button>
+                    </form>
+                  ) : (
+                    <p className="support-closed-notice">
+                      This conversation is {selectedSupportConversation.status?.toLowerCase() || "not active"}.
+                    </p>
+                  )}
+                </>
+              )}
+            </div>
+          </div>
         </div>
       )}
 
