@@ -23,6 +23,7 @@ function SupportAgentDashboard() {
   const [detailsLoading, setDetailsLoading] = useState(false);
   const [customerNames, setCustomerNames] = useState({});
   const [conversationSearch, setConversationSearch] = useState("");
+  const [conversationStatusFilter, setConversationStatusFilter] = useState("ALL");
 
   // ==========================================
   // NORMALIZE CONVERSATION
@@ -576,13 +577,21 @@ function SupportAgentDashboard() {
       conversation.customerId ||
       "";
 
-    return (
+    const matchesSearch =
       customerName.toLowerCase().includes(normalizedSearch) ||
       String(conversation.customerId || "").toLowerCase().includes(normalizedSearch) ||
       String(conversation.id || "").toLowerCase().includes(normalizedSearch) ||
       String(conversation.orderId || "").toLowerCase().includes(normalizedSearch) ||
-      String(conversation.status || "").toLowerCase().includes(normalizedSearch)
-    );
+      String(conversation.status || "").toLowerCase().includes(normalizedSearch);
+
+    const matchesStatus =
+      conversationStatusFilter === "ALL" ||
+      (conversationStatusFilter === "ACTIVE" &&
+        conversation.status === "AGENT_ACTIVE") ||
+      (conversationStatusFilter === "RESOLVED" &&
+        conversation.status === "RESOLVED");
+
+    return matchesSearch && matchesStatus;
   });
 
   const isSelectedActive =
@@ -741,6 +750,33 @@ function SupportAgentDashboard() {
               onChange={(event) => setConversationSearch(event.target.value)}
               aria-label="Search assigned conversations"
             />
+
+            <div className="support-conversation-filters" role="group" aria-label="Filter conversations by status">
+              <button
+                type="button"
+                className={conversationStatusFilter === "ALL" ? "active" : ""}
+                onClick={() => setConversationStatusFilter("ALL")}
+                aria-pressed={conversationStatusFilter === "ALL"}
+              >
+                All
+              </button>
+              <button
+                type="button"
+                className={conversationStatusFilter === "ACTIVE" ? "active" : ""}
+                onClick={() => setConversationStatusFilter("ACTIVE")}
+                aria-pressed={conversationStatusFilter === "ACTIVE"}
+              >
+                Active
+              </button>
+              <button
+                type="button"
+                className={conversationStatusFilter === "RESOLVED" ? "active" : ""}
+                onClick={() => setConversationStatusFilter("RESOLVED")}
+                aria-pressed={conversationStatusFilter === "RESOLVED"}
+              >
+                Resolved
+              </button>
+            </div>
 
             {assignedConversations.length === 0 ? (
               <p className="support-empty">

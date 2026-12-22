@@ -1019,3 +1019,33 @@
   border-color: #e8bd70;
   box-shadow: 0 0 0 3px rgba(232, 189, 112, 0.1);
 }
+
+/* Conversation status filters */
+.support-conversation-filters {
+  display: flex;
+  gap: 8px;
+  flex-wrap: wrap;
+  margin: 0 0 15px;
+}
+
+.support-conversation-filters button {
+  border: 1px solid rgba(232, 189, 112, 0.28);
+  border-radius: 20px;
+  padding: 7px 13px;
+  background: rgba(255, 255, 255, 0.04);
+  color: #c9c0b4;
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+}
+
+.support-conversation-filters button:hover {
+  border-color: #e8bd70;
+  color: #f5d69e;
+}
+
+.support-conversation-filters button.active {
+  background: rgba(232, 189, 112, 0.16);
+  border-color: #e8bd70;
+  color: #f5d69e;
+}
