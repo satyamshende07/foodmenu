@@ -21,6 +21,7 @@ function SupportAgentDashboard() {
   const [availabilityUpdating, setAvailabilityUpdating] = useState(false);
   const [conversationDetails, setConversationDetails] = useState(null);
   const [detailsLoading, setDetailsLoading] = useState(false);
+  const [customerNames, setCustomerNames] = useState({});
 
   // ==========================================
   // NORMALIZE CONVERSATION
@@ -133,6 +134,56 @@ function SupportAgentDashboard() {
   }, [fetchConversations]);
 
   // ==========================================
+  // ==========================================
+  // LOAD CUSTOMER NAMES FOR ASSIGNED CONVERSATIONS
+  // ==========================================
+
+  useEffect(() => {
+    let active = true;
+
+    const loadAssignedCustomerNames = async () => {
+      if (assignedConversations.length === 0) {
+        setCustomerNames({});
+        return;
+      }
+
+      const results = await Promise.all(
+        assignedConversations.map(async (conversation) => {
+          try {
+            const response = await api.get(
+              `/support/agent/conversations/${conversation.id}/details`
+            );
+            const details = response.data?.data ?? response.data;
+
+            return [
+              conversation.id,
+              details?.username || conversation.customerId || "Customer"
+            ];
+          } catch (err) {
+            console.error(
+              `Unable to load customer name for conversation ${conversation.id}:`,
+              err
+            );
+            return [
+              conversation.id,
+              conversation.customerId || "Customer"
+            ];
+          }
+        })
+      );
+
+      if (active) {
+        setCustomerNames(Object.fromEntries(results));
+      }
+    };
+
+    loadAssignedCustomerNames();
+
+    return () => {
+      active = false;
+    };
+  }, [assignedConversations]);
+
   // LOAD SAVED SUPPORT AGENT AVAILABILITY
   // ==========================================
 
@@ -681,7 +732,7 @@ function SupportAgentDashboard() {
                   onClick={() => fetchMessages(conversation)}
                 >
                   <strong>
-                    Customer: {conversation.customerId}
+                    Customer: {customerNames[conversation.id] || conversation.customerId}
                   </strong>
 
                   <span>
@@ -718,7 +769,11 @@ function SupportAgentDashboard() {
               <div className="support-chat-header">
                 <div>
                   <h2>
-                    Customer: {selectedConversation.customerId}
+                    Customer: {
+                      conversationDetails?.conversationId === selectedConversation.id
+                        ? conversationDetails.username || selectedConversation.customerId
+                        : customerNames[selectedConversation.id] || selectedConversation.customerId
+                    }
                   </h2>
 
                   <p>
