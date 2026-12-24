@@ -690,9 +690,52 @@ function SupportAgentDashboard() {
 
       </div>
 
+      <section className="support-agent-search-toolbar" aria-label="Search and filter conversations">
+        <div className="support-agent-search-heading">
+          <h2>Search &amp; Filter Conversations</h2>
+          <p>Find assigned conversations by customer, order, status or conversation ID.</p>
+        </div>
+
+        <input
+          type="search"
+          className="support-conversation-search"
+          placeholder="Search customer, order, status or conversation ID..."
+          value={conversationSearch}
+          onChange={(event) => setConversationSearch(event.target.value)}
+          aria-label="Search assigned conversations"
+        />
+
+        <div className="support-conversation-filters" role="group" aria-label="Filter conversations by status">
+          <button
+            type="button"
+            className={conversationStatusFilter === "ALL" ? "active" : ""}
+            onClick={() => setConversationStatusFilter("ALL")}
+            aria-pressed={conversationStatusFilter === "ALL"}
+          >
+            All
+          </button>
+          <button
+            type="button"
+            className={conversationStatusFilter === "ACTIVE" ? "active" : ""}
+            onClick={() => setConversationStatusFilter("ACTIVE")}
+            aria-pressed={conversationStatusFilter === "ACTIVE"}
+          >
+            Active
+          </button>
+          <button
+            type="button"
+            className={conversationStatusFilter === "RESOLVED" ? "active" : ""}
+            onClick={() => setConversationStatusFilter("RESOLVED")}
+            aria-pressed={conversationStatusFilter === "RESOLVED"}
+          >
+            Resolved
+          </button>
+        </div>
+      </section>
+
       <div className="support-agent-layout">
 
-        <aside className="support-conversation-sidebar">
+        <div className="support-conversation-sidebar support-conversation-lists">
 
           {/* WAITING QUEUE */}
 
@@ -742,42 +785,6 @@ function SupportAgentDashboard() {
           <section className="support-conversation-section">
             <h2>My Conversations</h2>
 
-            <input
-              type="search"
-              className="support-conversation-search"
-              placeholder="Search by customer, order, status or conversation ID..."
-              value={conversationSearch}
-              onChange={(event) => setConversationSearch(event.target.value)}
-              aria-label="Search assigned conversations"
-            />
-
-            <div className="support-conversation-filters" role="group" aria-label="Filter conversations by status">
-              <button
-                type="button"
-                className={conversationStatusFilter === "ALL" ? "active" : ""}
-                onClick={() => setConversationStatusFilter("ALL")}
-                aria-pressed={conversationStatusFilter === "ALL"}
-              >
-                All
-              </button>
-              <button
-                type="button"
-                className={conversationStatusFilter === "ACTIVE" ? "active" : ""}
-                onClick={() => setConversationStatusFilter("ACTIVE")}
-                aria-pressed={conversationStatusFilter === "ACTIVE"}
-              >
-                Active
-              </button>
-              <button
-                type="button"
-                className={conversationStatusFilter === "RESOLVED" ? "active" : ""}
-                onClick={() => setConversationStatusFilter("RESOLVED")}
-                aria-pressed={conversationStatusFilter === "RESOLVED"}
-              >
-                Resolved
-              </button>
-            </div>
-
             {assignedConversations.length === 0 ? (
               <p className="support-empty">
                 You have no assigned conversations.
@@ -814,7 +821,7 @@ function SupportAgentDashboard() {
             )}
           </section>
 
-        </aside>
+        </div>
 
         {/* CHAT PANEL */}
 

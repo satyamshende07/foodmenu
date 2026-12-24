@@ -21,10 +21,6 @@ public class AiSupportService {
     private static final String ESCALATION_MARKER =
             "[ESCALATE_TO_HUMAN]";
 
-    // ==========================================
-    // DETECT DIRECT HUMAN SUPPORT REQUEST
-    // ==========================================
-
     public boolean isHumanSupportRequest(String customerMessage) {
 
         if (customerMessage == null || customerMessage.isBlank()) {
@@ -37,7 +33,7 @@ public class AiSupportService {
                 .replaceAll("\\s+", " ")
                 .trim();
 
-        String[] humanSupportKeywords = {
+        String[] keywords = {
                 "human support",
                 "human agent",
                 "talk to human",
@@ -70,8 +66,7 @@ public class AiSupportService {
                 "stop ai"
         };
 
-        for (String keyword : humanSupportKeywords) {
-
+        for (String keyword : keywords) {
             if (message.contains(keyword)) {
                 return true;
             }
@@ -80,56 +75,105 @@ public class AiSupportService {
         return false;
     }
 
-    // ==========================================
-    // GENERATE AI RESPONSE
-    // ==========================================
-
+    // General support compatibility
     public String generateResponse(String customerMessage) {
+        return generateResponse(customerMessage, null);
+    }
+
+    // Order-aware AI response
+    public String generateResponse(
+            String customerMessage,
+            String orderContext
+    ) {
 
         if (isHumanSupportRequest(customerMessage)) {
             return ESCALATION_MARKER;
+        }
+
+        String context;
+
+        if (orderContext == null || orderContext.isBlank()) {
+            context = "This is a general support conversation. "
+                    + "No verified order information is available.";
+        } else {
+            context = orderContext;
         }
 
         String systemPrompt = """
                 You are the official AI customer support assistant
                 for Crave & Co., an online food ordering platform.
 
-                Your responsibilities:
+                YOUR RESPONSIBILITIES:
 
                 1. Answer food menu questions.
-                2. Help customers with general order questions.
+                2. Help customers with order problems.
                 3. Explain payment methods.
                 4. Explain delivery and cancellation procedures.
                 5. Be friendly, polite and professional.
 
-                Important rules:
+                VERIFIED CUSTOMER ORDER CONTEXT:
 
-                - Never invent an order status.
-                - Never invent payment information.
-                - Never promise refunds.
-                - Never request passwords or OTPs.
-                - Never claim that an order has been cancelled
-                  or refunded without verified information.
-                - If the customer needs account-specific assistance
-                  that you cannot provide, escalate to a human agent.
-                - If a customer has a complaint that requires
-                  human intervention, escalate to a human agent.
-                - If you cannot confidently answer a question,
-                  escalate to a human agent.
-                - Do not invent information to answer a question.
-                - Keep answers clear and concise.
+                %s
+
+                IMPORTANT ORDER SUPPORT RULES:
+
+                1. If verified order information is provided above,
+                   use it to answer the customer's questions.
+
+                2. NEVER ask the customer for their order number
+                   if a verified linked order is already available.
+
+                3. Check the actual order status before answering
+                   delivery-related questions.
+
+                4. Use the actual payment status and payment method
+                   when answering payment-related questions.
+
+                5. Never invent an order status, delivery update,
+                   payment detail or delivery partner location.
+
+                6. If the order is OUT_FOR_DELIVERY, explain that
+                   the order is currently out for delivery.
+                   Do not invent an arrival time.
+
+                7. If the order is DELIVERED but the customer says
+                   it was not received, apologize and escalate
+                   the complaint to a human agent.
+
+                8. If the order is CANCELLED, explain the verified
+                   cancellation status. Never promise a refund.
+
+                9. If the customer reports missing food, wrong food,
+                   poor food quality, damaged packaging or another
+                   complaint requiring investigation, escalate
+                   to a human agent.
+
+                10. Never request passwords, OTPs or sensitive
+                    payment information.
+
+                11. Never promise refunds or compensation.
+
+                12. If verified order information is unavailable,
+                    do not pretend that you checked the order.
+
+                13. Ask only relevant follow-up questions.
+                    Do not ask for information already available
+                    in the verified order context.
+
+                14. Keep responses clear, helpful and concise.
 
                 HUMAN ESCALATION RULE:
 
-                If you cannot properly resolve the customer's request
-                and human support is required, respond with ONLY:
+                If you cannot properly resolve the customer's request,
+                or the complaint requires human intervention,
+                respond with ONLY:
 
                 [ESCALATE_TO_HUMAN]
 
                 Do not include any additional text with this marker.
 
                 Otherwise, provide a helpful customer support response.
-                """;
+                """.formatted(context);
 
         Map<String, Object> request = Map.of(
                 "model", model,

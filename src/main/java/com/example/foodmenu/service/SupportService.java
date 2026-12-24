@@ -1,6 +1,7 @@
 package com.example.foodmenu.service;
 
 import com.example.foodmenu.entity.Order;
+import com.example.foodmenu.entity.OrderStatusHistory;
 import com.example.foodmenu.entity.SupportConversation;
 import com.example.foodmenu.entity.SupportMessage;
 import com.example.foodmenu.entity.User;
@@ -26,7 +27,10 @@ import org.springframework.web.server.ResponseStatusException;
 
 import java.time.LocalDateTime;
 import java.time.ZoneId;
+import java.util.Comparator;
 import java.util.List;
+import java.util.Locale;
+import java.util.Set;
 
 @Service
 @RequiredArgsConstructor
@@ -129,7 +133,29 @@ public class SupportService {
 
             orderId = order.getId();
 
+            validateOrderSupportEligibility(order);
+
+            // Reuse an existing conversation while it is still open.
+            List<String> openStatuses = List.of(
+                    "AI_ACTIVE",
+                    "WAITING_FOR_AGENT",
+                    "AGENT_ACTIVE"
+            );
+
+            var existingConversation =
+                    conversationRepository
+                            .findFirstByCustomerIdAndOrderIdAndStatusIn(
+                                    customer.getId(),
+                                    orderId,
+                                    openStatuses
+                            );
+
+            if (existingConversation.isPresent()) {
+                return existingConversation.get();
+            }
+
         } else {
+            // General support is not tied to an order and has no order-age limit.
             orderId = null;
         }
 
@@ -146,6 +172,67 @@ public class SupportService {
         conversation.setUpdatedAt(now);
 
         return conversationRepository.save(conversation);
+    }
+
+    /**
+     * Order-linked support is available for active orders.
+     * Delivered and cancelled orders remain eligible for seven days
+     * from the latest matching status-history entry.
+     */
+    private void validateOrderSupportEligibility(Order order) {
+
+        String orderStatus = order.getOrderStatus() == null
+                ? ""
+                : order.getOrderStatus().trim().toUpperCase(Locale.ROOT);
+
+        Set<String> activeStatuses = Set.of(
+                "PENDING",
+                "CONFIRMED",
+                "PREPARING",
+                "OUT_FOR_DELIVERY"
+        );
+
+        if (activeStatuses.contains(orderStatus)) {
+            return;
+        }
+
+        if (!"DELIVERED".equals(orderStatus)
+                && !"CANCELLED".equals(orderStatus)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Support is not available for this order status"
+            );
+        }
+
+        List<OrderStatusHistory> history = order.getStatusHistory();
+
+        if (history == null || history.isEmpty()) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "The order status date is unavailable, so support eligibility cannot be verified"
+            );
+        }
+
+        LocalDateTime terminalStatusTime = history.stream()
+                .filter(entry -> entry != null
+                        && entry.getStatus() != null
+                        && orderStatus.equalsIgnoreCase(entry.getStatus().trim())
+                        && entry.getUpdatedAt() != null)
+                .max(Comparator.comparing(OrderStatusHistory::getUpdatedAt))
+                .map(OrderStatusHistory::getUpdatedAt)
+                .orElseThrow(() -> new ResponseStatusException(
+                        HttpStatus.BAD_REQUEST,
+                        "The order status date is unavailable, so support eligibility cannot be verified"
+                ));
+
+        // OrderService records status-history timestamps using LocalDateTime.now(),
+        // so use the same system-local clock for this comparison.
+        if (LocalDateTime.now().isAfter(terminalStatusTime.plusDays(7))) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Order support is available for only 7 days after delivery or cancellation"
+            );
+        }
     }
 
     // ==========================================

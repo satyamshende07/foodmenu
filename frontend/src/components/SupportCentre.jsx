@@ -1,4 +1,4 @@
-import { useEffect, useState, useCallback } from "react";
+import { useEffect, useState, useCallback, useRef } from "react";
 import { Client } from "@stomp/stompjs";
 
 import {
@@ -10,7 +10,7 @@ import {
 
 import "./SupportCentre.css";
 
-function SupportCentre() {
+function SupportCentre({ orderId = null }) {
 
     const [conversations, setConversations] = useState([]);
     const [selectedConversation, setSelectedConversation] = useState(null);
@@ -24,6 +24,7 @@ function SupportCentre() {
 
     const [connectionStatus, setConnectionStatus] = useState("CONNECTING");
     const [isAiTyping, setIsAiTyping] = useState(false);
+    const handledOrderIdRef = useRef(null);
 
     // ==========================================
     // EXTRACT API DATA
@@ -176,7 +177,7 @@ function SupportCentre() {
     // START NEW CHAT
     // ==========================================
 
-    const startNewChat = async () => {
+    const startNewChat = async (requestedOrderId = null) => {
 
         try {
 
@@ -184,7 +185,7 @@ function SupportCentre() {
             setMessagesLoading(true);
             setIsAiTyping(false);
 
-            const response = await createSupportConversation();
+            const response = await createSupportConversation(requestedOrderId);
             const conversation = extractData(response);
 
             const id = conversation?.id || conversation?._id;
@@ -222,6 +223,15 @@ function SupportCentre() {
             setMessagesLoading(false);
         }
     };
+
+    // Automatically open a conversation linked to an order when
+    // MyProfile launches SupportCentre from the Report an Issue button.
+    useEffect(() => {
+        if (!orderId || handledOrderIdRef.current === orderId) return;
+
+        handledOrderIdRef.current = orderId;
+        startNewChat(orderId);
+    }, [orderId]);
 
     // ==========================================
     // REFRESH SELECTED CONVERSATION STATUS
@@ -460,6 +470,61 @@ function SupportCentre() {
     };
 
     // ==========================================
+    // SEND A QUICK ORDER-ISSUE SUGGESTION
+    // ==========================================
+
+    const handleQuickIssue = async (issue) => {
+
+        if (!selectedConversation?.id || sending || messagesLoading) {
+            return;
+        }
+
+        const quickMessage = issue === "Something else"
+            ? "I have another issue with this order. Can you help me?"
+            : `I need help with this order: ${issue}.`;
+
+        const shouldShowTyping =
+            selectedConversation.status === "AI_ACTIVE" &&
+            selectedConversation.supportMode === "AI";
+
+        try {
+            setSending(true);
+            setError("");
+
+            if (shouldShowTyping) {
+                setIsAiTyping(true);
+            }
+
+            await sendSupportMessage(
+                selectedConversation.id,
+                quickMessage
+            );
+
+            const response = await getSupportMessages(
+                selectedConversation.id
+            );
+
+            const data = extractData(response);
+
+            if (Array.isArray(data)) {
+                setMessages((previous) => mergeMessages(previous, data));
+            }
+
+            await loadConversations();
+
+        } catch (err) {
+            console.error("Unable to send quick issue:", err);
+            setIsAiTyping(false);
+            setError(
+                err.response?.data?.message ||
+                "Unable to send your selected issue."
+            );
+        } finally {
+            setSending(false);
+        }
+    };
+
+    // ==========================================
     // INDIAN DATE AND TIME FORMAT
     // ==========================================
 
@@ -535,6 +600,34 @@ function SupportCentre() {
 
     const supportStatus = getSupportStatusMessage();
 
+    const quickIssues = [
+        "My order hasn't arrived",
+        "I received the wrong food",
+        "Some items are missing",
+        "Food quality or packaging issue",
+        "Payment problem",
+        "Delivery partner issue",
+        "I want to cancel my order",
+        "Something else"
+    ];
+
+    // Follow-up suggestions appear after the AI responds in an active AI chat.
+    const followUpSuggestions = [
+        "Track my delivery",
+        "My order is delayed",
+        "The delivery partner isn't responding",
+        "I received the wrong order",
+        "I want to talk to a human customer support representative"
+    ];
+
+    const lastMessage = messages[messages.length - 1];
+    const showFollowUpSuggestions =
+        selectedConversation?.status === "AI_ACTIVE" &&
+        selectedConversation?.supportMode === "AI" &&
+        !isAiTyping &&
+        !messagesLoading &&
+        String(lastMessage?.senderType || "").toUpperCase() === "AI";
+
     // ==========================================
     // UI
     // ==========================================
@@ -573,6 +666,52 @@ function SupportCentre() {
 
             </div>
 
+            <style>{`
+                .support-order-context {
+                    display: flex;
+                    align-items: center;
+                    flex-wrap: wrap;
+                    gap: 7px;
+                    margin-top: 9px;
+                    font-size: 12px;
+                }
+                .support-order-context > span:first-child {
+                    color: rgba(255, 255, 255, 0.68);
+                }
+                .support-order-context strong {
+                    max-width: min(320px, 55vw);
+                    overflow: hidden;
+                    text-overflow: ellipsis;
+                    white-space: nowrap;
+                    color: #f2d18a;
+                    font-weight: 600;
+                }
+                .support-order-status {
+                    padding: 4px 8px;
+                    border: 1px solid rgba(201, 154, 69, 0.45);
+                    border-radius: 20px;
+                    color: #f2d18a;
+                    text-transform: capitalize;
+                }
+                @media (max-width: 760px) {
+                    .support-centre-layout {
+                        grid-template-columns: minmax(0, 1fr) !important;
+                        height: auto !important;
+                        max-height: none !important;
+                        min-height: 0 !important;
+                        overflow: visible !important;
+                    }
+                    .support-history-panel {
+                        max-height: 220px !important;
+                        height: 220px !important;
+                    }
+                    .support-history-chat {
+                        height: min(620px, 70vh) !important;
+                        min-height: 420px !important;
+                    }
+                }
+            `}</style>
+
             {/* ERROR */}
 
             {error && (
@@ -586,13 +725,37 @@ function SupportCentre() {
 
             )}
 
-            <div className="support-centre-layout">
+            <div
+                className="support-centre-layout"
+                style={{
+                    display: "grid",
+                    gridTemplateColumns: "minmax(250px, 320px) minmax(0, 1fr)",
+                    gap: "18px",
+                    height: "min(680px, calc(100vh - 260px))",
+                    minHeight: "480px",
+                    maxHeight: "680px",
+                    overflow: "hidden",
+                    alignItems: "stretch"
+                }}
+            >
 
                 {/* ==================================
                     CONVERSATION HISTORY
                 ================================== */}
 
-                <div className="support-history-panel">
+                <div
+                    className="support-history-panel"
+                    style={{
+                        height: "100%",
+                        minHeight: 0,
+                        maxHeight: "100%",
+                        overflowY: "auto",
+                        overflowX: "hidden",
+                        display: "flex",
+                        flexDirection: "column",
+                        gap: "10px"
+                    }}
+                >
 
                     <h3>Previous Conversations</h3>
 
@@ -665,7 +828,17 @@ function SupportCentre() {
                     CHAT WINDOW
                 ================================== */}
 
-                <div className="support-history-chat">
+                <div
+                    className="support-history-chat"
+                    style={{
+                        height: "100%",
+                        minHeight: 0,
+                        maxHeight: "100%",
+                        display: "flex",
+                        flexDirection: "column",
+                        overflow: "hidden"
+                    }}
+                >
 
                     {!selectedConversation ? (
 
@@ -700,6 +873,22 @@ function SupportCentre() {
                                             " "
                                         )}
                                     </small>
+
+                                    {selectedConversation.orderId && (
+                                        <div className="support-order-context">
+                                            <span>Order ID</span>
+                                            <strong title={selectedConversation.orderId}>
+                                                {selectedConversation.orderId}
+                                            </strong>
+                                            {selectedConversation.orderStatus && (
+                                                <span className={`support-order-status ${
+                                                    String(selectedConversation.orderStatus).toLowerCase().replaceAll("_", "-")
+                                                }`}>
+                                                    {String(selectedConversation.orderStatus).replaceAll("_", " ")}
+                                                </span>
+                                            )}
+                                        </div>
+                                    )}
 
                                 </div>
 
@@ -766,7 +955,16 @@ function SupportCentre() {
 
                             {/* MESSAGES */}
 
-                            <div className="support-history-messages">
+                            <div
+                                className="support-history-messages"
+                                style={{
+                                    flex: "1 1 auto",
+                                    minHeight: 0,
+                                    overflowY: "auto",
+                                    overflowX: "hidden",
+                                    overscrollBehavior: "contain"
+                                }}
+                            >
 
                                 {messagesLoading ? (
 
@@ -779,8 +977,61 @@ function SupportCentre() {
                                         <h3>Hello! 👋</h3>
 
                                         <p>
-                                            How can we help you today?
+                                            {selectedConversation.orderId
+                                                ? "I'm here to help with your order. What issue are you experiencing?"
+                                                : "How can we help you today?"}
                                         </p>
+
+                                        {selectedConversation.orderId && (
+                                            <div style={{
+                                                width: "100%",
+                                                maxWidth: "620px",
+                                                margin: "18px auto 0",
+                                                textAlign: "left"
+                                            }}>
+                                                <strong style={{
+                                                    display: "block",
+                                                    marginBottom: "12px"
+                                                }}>
+                                                    Choose an issue to get started
+                                                </strong>
+
+                                                <div style={{
+                                                    display: "grid",
+                                                    gridTemplateColumns: "repeat(auto-fit, minmax(210px, 1fr))",
+                                                    gap: "10px"
+                                                }}>
+                                                    {quickIssues.map((issue) => (
+                                                        <button
+                                                            key={issue}
+                                                            type="button"
+                                                            onClick={() => handleQuickIssue(issue)}
+                                                            disabled={sending || messagesLoading}
+                                                            style={{
+                                                                padding: "12px 14px",
+                                                                border: "1px solid rgba(201, 154, 69, 0.55)",
+                                                                borderRadius: "10px",
+                                                                background: "rgba(201, 154, 69, 0.09)",
+                                                                color: "inherit",
+                                                                textAlign: "left",
+                                                                cursor: sending ? "wait" : "pointer",
+                                                                opacity: sending ? 0.6 : 1
+                                                            }}
+                                                        >
+                                                            {issue} <span aria-hidden="true">›</span>
+                                                        </button>
+                                                    ))}
+                                                </div>
+
+                                                <small style={{
+                                                    display: "block",
+                                                    marginTop: "12px",
+                                                    opacity: 0.75
+                                                }}>
+                                                    Or describe your issue in the message box below.
+                                                </small>
+                                            </div>
+                                        )}
 
                                     </div>
 
@@ -829,6 +1080,59 @@ function SupportCentre() {
 
                                 )}
 
+                                {/* CONTEXTUAL FOLLOW-UP SUGGESTIONS */}
+                                {showFollowUpSuggestions && (
+                                    <div
+                                        className="support-follow-up-suggestions"
+                                        aria-label="Suggested replies"
+                                        style={{
+                                            width: "100%",
+                                            maxWidth: "620px",
+                                            margin: "4px auto 18px",
+                                            padding: "0 4px"
+                                        }}
+                                    >
+                                        <strong
+                                            style={{
+                                                display: "block",
+                                                marginBottom: "10px",
+                                                fontSize: "0.9rem"
+                                            }}
+                                        >
+                                            You can also ask:
+                                        </strong>
+
+                                        <div
+                                            style={{
+                                                display: "flex",
+                                                flexWrap: "wrap",
+                                                gap: "8px"
+                                            }}
+                                        >
+                                            {followUpSuggestions.map((suggestion) => (
+                                                <button
+                                                    key={suggestion}
+                                                    type="button"
+                                                    onClick={() => handleQuickIssue(suggestion)}
+                                                    disabled={sending || messagesLoading}
+                                                    style={{
+                                                        padding: "9px 12px",
+                                                        border: "1px solid rgba(201, 154, 69, 0.6)",
+                                                        borderRadius: "18px",
+                                                        background: "rgba(201, 154, 69, 0.10)",
+                                                        color: "inherit",
+                                                        cursor: sending ? "wait" : "pointer",
+                                                        opacity: sending ? 0.6 : 1,
+                                                        fontSize: "0.85rem"
+                                                    }}
+                                                >
+                                                    {suggestion} ›
+                                                </button>
+                                            ))}
+                                        </div>
+                                    </div>
+                                )}
+
                                 {/* AI TYPING INDICATOR */}
 
                                 {isAiTyping && (
@@ -858,6 +1162,12 @@ function SupportCentre() {
                                 <form
                                     className="support-history-input"
                                     onSubmit={handleSendMessage}
+                                    style={{
+                                        flex: "0 0 auto",
+                                        position: "relative",
+                                        width: "100%",
+                                        boxSizing: "border-box"
+                                    }}
                                 >
 
                                     <input

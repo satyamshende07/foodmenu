@@ -1,5 +1,6 @@
 
 import { useEffect, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import api from "../services/api";
 
 const formatReservationDate = (date) => {
@@ -28,6 +29,7 @@ const formatReservationTime = (time) => {
 };
 
 function AdminDashboard() {
+  const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("dashboard");
   const [users, setUsers] = useState([]);
   const [foods, setFoods] = useState([]);
@@ -58,6 +60,8 @@ const [foodData, setFoodData] = useState({
   const [supportLoading, setSupportLoading] = useState(false);
   const [supportActionLoading, setSupportActionLoading] = useState(false);
   const [supportError, setSupportError] = useState("");
+  const [supportSearch, setSupportSearch] = useState("");
+  const [supportStatusFilter, setSupportStatusFilter] = useState("ALL");
 
   // Delivery Partner States
   const [deliveryPartners, setDeliveryPartners] = useState([]);
@@ -515,6 +519,37 @@ const handleFoodSubmit = async (e) => {
     return customer?.username || customerId || "Customer";
   };
 
+  // Search and filter the support conversations currently loaded for the admin.
+  const matchesSupportSearchAndStatus = (conversation) => {
+    const search = supportSearch.trim().toLowerCase();
+    const customerName = getSupportCustomerName(conversation.customerId);
+
+    const matchesSearch =
+      !search ||
+      customerName.toLowerCase().includes(search) ||
+      String(conversation.customerId || "").toLowerCase().includes(search) ||
+      String(conversation.id || "").toLowerCase().includes(search) ||
+      String(conversation.orderId || "").toLowerCase().includes(search) ||
+      String(conversation.status || "").toLowerCase().includes(search);
+
+    const matchesStatus =
+      supportStatusFilter === "ALL" ||
+      (supportStatusFilter === "WAITING" &&
+        conversation.status === "WAITING_FOR_AGENT") ||
+      (supportStatusFilter === "ACTIVE" &&
+        conversation.status === "AGENT_ACTIVE") ||
+      (supportStatusFilter === "RESOLVED" &&
+        conversation.status === "RESOLVED");
+
+    return matchesSearch && matchesStatus;
+  };
+
+  const filteredWaitingSupportConversations =
+    waitingSupportConversations.filter(matchesSupportSearchAndStatus);
+
+  const filteredAssignedSupportConversations =
+    assignedSupportConversations.filter(matchesSupportSearchAndStatus);
+
   const formatSupportMessageTime = (date) => {
     if (!date) return "";
     return new Date(date).toLocaleString("en-IN", {
@@ -710,6 +745,14 @@ const getPartnerRatingSummary = (partnerId) => {
           <span className="admin-brand-icon">🍽️</span>
           <div><h2>CRAVE &amp; CO.</h2><p>Admin Panel</p></div>
         </div>
+        <button
+          type="button"
+          className="admin-back-home-button"
+          onClick={() => navigate("/")}
+          aria-label="Back to home page"
+        >
+          <span aria-hidden="true">←</span> Back to Home
+        </button>
         <p className="admin-nav-heading">MAIN MENU</p>
         <nav className="admin-navigation" aria-label="Admin sections">
           {[
@@ -1691,53 +1734,120 @@ const getPartnerRatingSummary = (partnerId) => {
             </div>
           </div>
 
-          <div className="support-workspace">
-            <div className="support-conversation-list">
-              <h3>Waiting Queue</h3>
-              {waitingSupportConversations.length === 0 ? (
-                <p>No conversations waiting.</p>
-              ) : (
-                waitingSupportConversations.map((conversation) => (
-                  <div className="support-conversation-item" key={conversation.id}>
-                    <div>
-                      <strong>{getSupportCustomerName(conversation.customerId)}</strong>
-                      <small>Order: {conversation.orderId || "General enquiry"}</small>
-                      <small>Status: {conversation.status}</small>
+          <div className="support-workspace support-workspace-horizontal">
+            <section className="support-filter-toolbar" aria-label="Conversation search and filters">
+              <div className="support-filter-toolbar-heading">
+                <div>
+                  <h3>Search &amp; Filter Conversations</h3>
+                  <p>Find conversations by customer, conversation ID, order or status.</p>
+                </div>
+                <button
+                  type="button"
+                  className="support-clear-filters"
+                  onClick={() => {
+                    setSupportSearch("");
+                    setSupportStatusFilter("ALL");
+                  }}
+                >
+                  Clear filters
+                </button>
+              </div>
+
+              <div className="support-filter-toolbar-controls">
+                <input
+                  id="admin-support-search"
+                  type="search"
+                  className="admin-support-search"
+                  placeholder="Search customer, conversation ID, order ID..."
+                  value={supportSearch}
+                  onChange={(event) => setSupportSearch(event.target.value)}
+                  aria-label="Search support conversations"
+                />
+                <div
+                  className="admin-support-filters"
+                  role="group"
+                  aria-label="Filter support conversations by status"
+                >
+                  {[
+                    { value: "ALL", label: "All" },
+                    { value: "WAITING", label: "Waiting" },
+                    { value: "ACTIVE", label: "Active" },
+                    { value: "RESOLVED", label: "Resolved" },
+                  ].map((filter) => (
+                    <button
+                      key={filter.value}
+                      type="button"
+                      className={supportStatusFilter === filter.value ? "active" : ""}
+                      onClick={() => setSupportStatusFilter(filter.value)}
+                      aria-pressed={supportStatusFilter === filter.value}
+                    >
+                      {filter.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </section>
+
+            <div className="support-conversation-columns">
+              <section className="support-conversation-list support-queue-list">
+                <div className="support-list-heading">
+                  <h3>Waiting Queue</h3>
+                  <span>{filteredWaitingSupportConversations.length}</span>
+                </div>
+                {waitingSupportConversations.length === 0 ? (
+                  <p className="support-list-empty">No conversations waiting.</p>
+                ) : filteredWaitingSupportConversations.length === 0 ? (
+                  <p className="support-list-empty">No waiting conversations match your search or filter.</p>
+                ) : (
+                  filteredWaitingSupportConversations.map((conversation) => (
+                    <div className="support-conversation-item" key={conversation.id}>
+                      <div>
+                        <strong>{getSupportCustomerName(conversation.customerId)}</strong>
+                        <small>Order: {conversation.orderId || "General enquiry"}</small>
+                        <small>Status: {conversation.status}</small>
+                      </div>
+                      <button
+                        type="button"
+                        disabled={supportActionLoading}
+                        onClick={() => handleAcceptSupportConversation(conversation)}
+                      >
+                        Accept
+                      </button>
                     </div>
+                  ))
+                )}
+              </section>
+
+              <section className="support-conversation-list support-assigned-list">
+                <div className="support-list-heading">
+                  <h3>My Conversations</h3>
+                  <span>{filteredAssignedSupportConversations.length}</span>
+                </div>
+                {assignedSupportConversations.length === 0 ? (
+                  <p className="support-list-empty">No conversations assigned to you.</p>
+                ) : filteredAssignedSupportConversations.length === 0 ? (
+                  <p className="support-list-empty">No assigned conversations match your search or filter.</p>
+                ) : (
+                  filteredAssignedSupportConversations.map((conversation) => (
                     <button
                       type="button"
-                      disabled={supportActionLoading}
-                      onClick={() => handleAcceptSupportConversation(conversation)}
+                      className={`support-conversation-item support-conversation-select ${selectedSupportConversation?.id === conversation.id ? "selected" : ""}`}
+                      key={conversation.id}
+                      onClick={() => handleSelectSupportConversation(conversation)}
                     >
-                      Accept
+                      <span>
+                        <strong>{getSupportCustomerName(conversation.customerId)}</strong>
+                        <small>Order: {conversation.orderId || "General enquiry"}</small>
+                        <small>Status: {conversation.status}</small>
+                      </span>
+                      <span>Open</span>
                     </button>
-                  </div>
-                ))
-              )}
-
-              <h3 className="support-assigned-heading">My Conversations</h3>
-              {assignedSupportConversations.length === 0 ? (
-                <p>No conversations assigned to you.</p>
-              ) : (
-                assignedSupportConversations.map((conversation) => (
-                  <button
-                    type="button"
-                    className={`support-conversation-item support-conversation-select ${selectedSupportConversation?.id === conversation.id ? "selected" : ""}`}
-                    key={conversation.id}
-                    onClick={() => handleSelectSupportConversation(conversation)}
-                  >
-                    <span>
-                      <strong>{getSupportCustomerName(conversation.customerId)}</strong>
-                      <small>Order: {conversation.orderId || "General enquiry"}</small>
-                      <small>Status: {conversation.status}</small>
-                    </span>
-                    <span>Open</span>
-                  </button>
-                ))
-              )}
+                  ))
+                )}
+              </section>
             </div>
 
-            <div className="support-chat-panel">
+            <div className="support-chat-panel support-chat-panel-horizontal">
               {!selectedSupportConversation ? (
                 <div className="support-empty-chat">
                   <h3>Select a conversation</h3>

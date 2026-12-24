@@ -1049,3 +1049,347 @@
   border-color: #e8bd70;
   color: #f5d69e;
 }
+
+
+
+/* ==========================================================
+   HORIZONTAL SUPPORT AGENT WORKSPACE
+   Search/filter across the top, conversation lists side by
+   side, and the selected conversation panel underneath.
+========================================================== */
+
+.support-agent-dashboard .support-agent-search-toolbar {
+  display: grid;
+  grid-template-columns: minmax(220px, 0.8fr) minmax(280px, 1.5fr) auto;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 22px;
+  padding: 20px 22px;
+  border: 1px solid var(--sa-border);
+  border-radius: 15px;
+  background: linear-gradient(135deg, #24201b, #1b1714);
+}
+
+.support-agent-dashboard .support-agent-search-heading {
+  min-width: 0;
+}
+
+.support-agent-dashboard .support-agent-search-heading h2 {
+  margin: 0;
+  color: var(--sa-gold-light);
+  font-size: 18px;
+}
+
+.support-agent-dashboard .support-agent-search-heading p {
+  margin: 7px 0 0;
+  color: var(--sa-muted);
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.support-agent-dashboard .support-agent-search-toolbar .support-conversation-search {
+  min-width: 0;
+  margin: 0;
+  min-height: 43px;
+}
+
+.support-agent-dashboard .support-agent-search-toolbar .support-conversation-filters {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  gap: 8px;
+  margin: 0;
+}
+
+.support-agent-dashboard .support-agent-search-toolbar .support-conversation-filters button {
+  min-height: 38px;
+  padding: 8px 15px;
+  white-space: nowrap;
+}
+
+.support-agent-dashboard .support-agent-layout {
+  display: flex;
+  flex-direction: column;
+  gap: 22px;
+  min-height: 0;
+}
+
+.support-agent-dashboard .support-conversation-lists {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 20px;
+  min-width: 0;
+  padding: 20px;
+}
+
+.support-agent-dashboard .support-conversation-lists .support-conversation-section {
+  min-width: 0;
+  height: 100%;
+}
+
+.support-agent-dashboard .support-conversation-lists .support-conversation-section + .support-conversation-section {
+  padding-left: 20px;
+  border-left: 1px solid var(--sa-border);
+}
+
+.support-agent-dashboard .support-conversation-card {
+  flex-direction: row;
+  align-items: center;
+  justify-content: space-between;
+  gap: 18px;
+}
+
+.support-agent-dashboard .support-conversation-card > div {
+  min-width: 0;
+}
+
+.support-agent-dashboard .support-conversation-card button {
+  width: auto;
+  flex: 0 0 auto;
+}
+
+.support-agent-dashboard .support-assigned-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  column-gap: 14px;
+}
+
+.support-agent-dashboard .support-assigned-card strong,
+.support-agent-dashboard .support-assigned-card > span:not(.support-status) {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.support-agent-dashboard .support-assigned-card .support-status {
+  grid-column: 1 / -1;
+}
+
+.support-agent-dashboard .support-chat-panel {
+  width: 100%;
+  min-height: 690px;
+}
+
+@media (max-width: 1100px) {
+  .support-agent-dashboard .support-agent-search-toolbar {
+    grid-template-columns: 1fr 1.4fr;
+  }
+
+  .support-agent-dashboard .support-agent-search-toolbar .support-conversation-filters {
+    grid-column: 1 / -1;
+    flex-wrap: wrap;
+  }
+}
+
+@media (max-width: 760px) {
+  .support-agent-dashboard .support-agent-search-toolbar {
+    grid-template-columns: 1fr;
+    padding: 17px;
+  }
+
+  .support-agent-dashboard .support-agent-search-toolbar .support-conversation-filters {
+    grid-column: auto;
+    flex-wrap: wrap;
+  }
+
+  .support-agent-dashboard .support-conversation-lists {
+    grid-template-columns: 1fr;
+    gap: 22px;
+    padding: 16px;
+  }
+
+  .support-agent-dashboard .support-conversation-lists .support-conversation-section + .support-conversation-section {
+    padding-top: 20px;
+    padding-left: 0;
+    border-top: 1px solid var(--sa-border);
+    border-left: 0;
+  }
+
+  .support-agent-dashboard .support-conversation-card {
+    align-items: stretch;
+    flex-direction: column;
+  }
+
+  .support-agent-dashboard .support-conversation-card button {
+    width: 100%;
+  }
+}
+
+
+
+/* ==========================================================
+   SUPPORT AGENT CHAT — MATCH ADMIN CUSTOMER SUPPORT STYLE
+   Customer: white/left | AI: beige/left | Agent: gold/right
+   System notices: green/center
+========================================================== */
+
+.support-agent-dashboard .support-messages {
+  background: #f8f3eb !important;
+  padding: 24px;
+  gap: 17px;
+  scrollbar-color: #c4aa82 #eee5d8;
+}
+
+.support-agent-dashboard .support-messages::-webkit-scrollbar {
+  width: 7px;
+}
+
+.support-agent-dashboard .support-messages::-webkit-scrollbar-track {
+  background: #eee5d8;
+  border-radius: 10px;
+}
+
+.support-agent-dashboard .support-messages::-webkit-scrollbar-thumb {
+  background: #c4aa82;
+  border-radius: 10px;
+}
+
+/* Shared bubble shape and sizing */
+.support-agent-dashboard .support-messages .support-message {
+  width: fit-content;
+  max-width: min(76%, 680px);
+  padding: 16px 19px;
+  border: 1px solid #e7dfd2;
+  border-radius: 14px;
+  box-sizing: border-box;
+  box-shadow: 0 3px 10px rgba(65, 48, 28, 0.08);
+}
+
+/* Customer — white bubble on the left */
+.support-agent-dashboard .support-messages .support-message.customer-message {
+  align-self: flex-start;
+  background: #ffffff !important;
+  border-color: #e7dfd2 !important;
+  border-left: 4px solid #8b9bab !important;
+  border-radius: 14px 14px 14px 4px;
+  color: #29231d !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.customer-message strong {
+  color: #526477 !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.customer-message p {
+  background: transparent !important;
+  color: #29231d !important;
+}
+
+/* AI — soft beige bubble on the left */
+.support-agent-dashboard .support-messages .support-message.ai-message {
+  align-self: flex-start;
+  background: #eee5d5 !important;
+  border-color: #e1d4bf !important;
+  border-left: 4px solid #b99b6d !important;
+  border-radius: 14px 14px 14px 4px;
+  color: #352b20 !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.ai-message strong {
+  color: #80633c !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.ai-message p {
+  background: transparent !important;
+  color: #352b20 !important;
+}
+
+/* Agent — warm gold bubble on the right */
+.support-agent-dashboard .support-messages .support-message.agent-message {
+  align-self: flex-end;
+  background: #f5e4bd !important;
+  border-color: #dfbd7c !important;
+  border-right: 4px solid #bd914b !important;
+  border-radius: 14px 14px 4px 14px;
+  color: #302417 !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.agent-message strong {
+  color: #80551e !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.agent-message p {
+  background: transparent !important;
+  color: #302417 !important;
+}
+
+/* System — centered green notice */
+.support-agent-dashboard .support-messages .support-message.system-message {
+  align-self: center;
+  width: fit-content;
+  max-width: 90%;
+  background: #e2f5e9 !important;
+  border: 1px solid #a9dabb !important;
+  border-left: 4px solid #39976a !important;
+  border-radius: 12px;
+  color: #245c40 !important;
+}
+
+.support-agent-dashboard .support-messages .support-message.system-message strong,
+.support-agent-dashboard .support-messages .support-message.system-message p,
+.support-agent-dashboard .support-messages .support-message.system-message small {
+  background: transparent !important;
+  color: #245c40 !important;
+}
+
+/* Consistent readable message text and timestamps */
+.support-agent-dashboard .support-messages .support-message-content {
+  width: 100%;
+}
+
+.support-agent-dashboard .support-messages .support-message-content strong {
+  margin-bottom: 9px;
+  font-size: 12px;
+  letter-spacing: 0.5px;
+}
+
+.support-agent-dashboard .support-messages .support-message-content p {
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+
+.support-agent-dashboard .support-messages .support-message-content small {
+  margin-top: 12px;
+  color: #796d5e !important;
+  font-size: 10px;
+}
+
+/* Keep the reply area visually consistent with the admin chat */
+.support-agent-dashboard .support-message-form {
+  border-top: 1px solid #e2d6c4;
+  background: #fffaf2;
+}
+
+.support-agent-dashboard .support-message-form input {
+  border-color: #d7c6a9;
+  background: #ffffff !important;
+  color: #29231d !important;
+}
+
+.support-agent-dashboard .support-message-form input::placeholder {
+  color: #8b8174;
+}
+
+.support-agent-dashboard .support-message-form button {
+  background: linear-gradient(135deg, #d9b779, #b98d52);
+  color: #21170f;
+}
+
+.support-agent-dashboard .support-conversation-closed {
+  border-top: 1px solid #e4d5bd;
+  background: #f4ead8;
+  color: #72552e;
+}
+
+@media (max-width: 700px) {
+  .support-agent-dashboard .support-messages {
+    padding: 15px;
+  }
+
+  .support-agent-dashboard .support-messages .support-message {
+    max-width: 92%;
+  }
+}

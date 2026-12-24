@@ -34,6 +34,7 @@ import SupportCentre from "../components/SupportCentre";
     const [ordersLoading, setOrdersLoading] = useState(true);
 
     const [selectedOrder, setSelectedOrder] = useState(null);
+    const [supportOrderId, setSupportOrderId] = useState(null);
     const [trackingOrder, setTrackingOrder] = useState(null);
     const [deliveryLocations, setDeliveryLocations] = useState({});
     
@@ -58,6 +59,44 @@ import SupportCentre from "../components/SupportCentre";
     const [passwordMessage, setPasswordMessage] = useState("");
     const [passwordError, setPasswordError] = useState("");
     const [changingPassword, setChangingPassword] = useState(false);
+
+    // Only active orders, or delivered/cancelled orders within 7 days,
+    // can display the order-specific support action. The backend must
+    // enforce the same rule when creating the conversation.
+    const canReportOrderIssue = (order) => {
+      if (!order) return false;
+
+      const status = String(order.orderStatus || "").toUpperCase();
+      const activeStatuses = [
+        "PENDING",
+        "PLACED",
+        "CONFIRMED",
+        "PREPARING",
+        "OUT_FOR_DELIVERY",
+      ];
+
+      if (activeStatuses.includes(status)) return true;
+      if (!["DELIVERED", "CANCELLED"].includes(status)) return false;
+
+      const historyEntry = (order.statusHistory || []).find(
+        (entry) => String(entry.status || "").toUpperCase() === status
+      );
+      const terminalDate = historyEntry?.updatedAt || order.updatedAt;
+      if (!terminalDate) return false;
+
+      const terminalTime = new Date(terminalDate).getTime();
+      if (Number.isNaN(terminalTime)) return false;
+
+      const sevenDaysMs = 7 * 24 * 60 * 60 * 1000;
+      const ageMs = Date.now() - terminalTime;
+      return ageMs >= 0 && ageMs <= sevenDaysMs;
+    };
+
+    const handleReportOrderIssue = (order) => {
+      setSupportOrderId(order.id || order._id);
+      setSelectedOrder(null);
+      setActiveSection("support");
+    };
 
     const getOrderStageIndex = (status) => {
       return orderStages.indexOf(status);
@@ -1349,7 +1388,7 @@ const handleTrackOrder = async (orderId) => {
             )}
             {activeSection === "support" && (
               <section className="profile-content-section profile-card">
-                <SupportCentre />
+                <SupportCentre orderId={supportOrderId} />
               </section>
             )}
           </main>
@@ -1552,6 +1591,16 @@ const handleTrackOrder = async (orderId) => {
                 </strong>
 
               </div>
+
+              {canReportOrderIssue(selectedOrder) && (
+                <button
+                  type="button"
+                  className="order-modal-support-btn"
+                  onClick={() => handleReportOrderIssue(selectedOrder)}
+                >
+                  Report an Issue
+                </button>
+              )}
 
               <button
                 type="button"
