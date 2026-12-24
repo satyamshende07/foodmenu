@@ -18,6 +18,7 @@ import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.web.server.ResponseStatusException;
+import org.springframework.scheduling.annotation.Scheduled;
 
 @Service
 public class OrderService {
@@ -44,6 +45,49 @@ public class OrderService {
         this.passwordEncoder = passwordEncoder;
     }
 
+    // Validate scheduled delivery details
+    private void validateScheduledDelivery(Order order) {
+
+        String deliveryType = order.getDeliveryType();
+
+        // Treat missing delivery type as NOW for older clients
+        if (deliveryType == null || deliveryType.isBlank()) {
+            order.setDeliveryType("NOW");
+            deliveryType = "NOW";
+        }
+
+        if (!Set.of("NOW", "SCHEDULED").contains(deliveryType)) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Invalid delivery type. Choose NOW or SCHEDULED."
+            );
+        }
+
+        // Immediate delivery does not need a scheduled date
+        if ("NOW".equals(deliveryType)) {
+            order.setScheduledDeliveryAt(null);
+            return;
+        }
+
+        // Scheduled delivery requires a date and time
+        if (order.getScheduledDeliveryAt() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Please select a scheduled delivery date and time."
+            );
+        }
+
+        // Require at least one hour of advance notice
+        if (order.getScheduledDeliveryAt().isBefore(
+                LocalDateTime.now().plusHours(1))) {
+
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Scheduled delivery must be at least one hour in advance."
+            );
+        }
+    }
+
     // Place a new order and send confirmation email
     public Order placeOrder(Order order, String username) {
 
@@ -54,6 +98,7 @@ public class OrderService {
                 ));
 
         order.setUserId(user.getId());
+        validateScheduledDelivery(order);
         order.setOrderStatus("PENDING");
 
         order.setStatusHistory(new ArrayList<>());
@@ -174,6 +219,29 @@ public class OrderService {
         return savedOrder;
     }
 
+    // Prevent scheduled orders from being processed too early
+    private void validateScheduledOrderTime(Order order) {
+
+        // Existing orders and immediate orders are not restricted
+        if (!"SCHEDULED".equals(order.getDeliveryType())) {
+            return;
+        }
+
+        if (order.getScheduledDeliveryAt() == null) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "Scheduled delivery time is missing."
+            );
+        }
+
+        if (LocalDateTime.now().isBefore(order.getScheduledDeliveryAt())) {
+            throw new ResponseStatusException(
+                    HttpStatus.BAD_REQUEST,
+                    "This scheduled order cannot be processed before its delivery time."
+            );
+        }
+    }
+
     // Update order status (Admin)
     public Order updateOrderStatus(String id, String status) {
 
@@ -199,6 +267,11 @@ public class OrderService {
                         HttpStatus.NOT_FOUND,
                         "Order not found"
                 ));
+        // Do not start processing a scheduled order early
+        if (Set.of("PREPARING", "OUT_FOR_DELIVERY", "DELIVERED")
+                .contains(status)) {
+            validateScheduledOrderTime(order);
+        }
 
         // Prevent admin from bypassing delivery OTP verification
         if ("DELIVERED".equals(status)
@@ -237,6 +310,8 @@ public class OrderService {
                         HttpStatus.NOT_FOUND,
                         "Order not found"
                 ));
+        // Do not assign scheduled orders before their delivery time
+        validateScheduledOrderTime(order);
 
         User partner = userRepository.findById(deliveryPartnerId)
                 .orElseThrow(() -> new ResponseStatusException(
@@ -932,6 +1007,55 @@ public class OrderService {
                             + ": "
                             + e.getMessage()
             );
+        }
+    }
+    // Automatically release scheduled orders when their delivery time arrives
+    @Scheduled(fixedDelay = 60000)
+    public void releaseScheduledOrders() {
+
+        LocalDateTime now = LocalDateTime.now();
+
+        List<Order> orders = orderRepository.findAll();
+
+        for (Order order : orders) {
+
+            try {
+                // Only process scheduled orders that are still pending
+                if (!"SCHEDULED".equals(order.getDeliveryType())) {
+                    continue;
+                }
+
+                if (!"PENDING".equals(order.getOrderStatus())) {
+                    continue;
+                }
+
+                if (order.getScheduledDeliveryAt() == null) {
+                    continue;
+                }
+
+                // Wait until the scheduled delivery time
+                if (order.getScheduledDeliveryAt().isAfter(now)) {
+                    continue;
+                }
+
+                // Release the order for admin processing
+                recordStatusChange(order, "CONFIRMED");
+
+                Order savedOrder = orderRepository.save(order);
+
+                // Notify connected customer tracking clients
+                publishOrderUpdate(savedOrder);
+
+                System.out.println(
+                        "Scheduled order released: " + savedOrder.getId()
+                );
+
+            } catch (Exception e) {
+                System.err.println(
+                        "Could not release scheduled order "
+                                + order.getId() + ": " + e.getMessage()
+                );
+            }
         }
     }
 }

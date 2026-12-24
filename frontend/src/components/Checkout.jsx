@@ -12,9 +12,37 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
 
   const [paymentMethod, setPaymentMethod] = useState("COD");
 
+  const [deliveryType, setDeliveryType] = useState("NOW");
+  const [scheduledDeliveryAt, setScheduledDeliveryAt] = useState("");
+
+  // Custom date/time picker states
+  const [showDateTimePicker, setShowDateTimePicker] = useState(false);
+  const [draftDate, setDraftDate] = useState("");
+  const [draftTime, setDraftTime] = useState("");
+
   const [loading, setLoading] = useState(false);
   const [errorMessage, setErrorMessage] = useState("");
   const [placedOrder, setPlacedOrder] = useState(null);
+
+  // Get today's date in local timezone
+  const getTodayDate = () => {
+    const date = new Date();
+    const offset = date.getTimezoneOffset();
+
+    return new Date(date.getTime() - offset * 60000)
+      .toISOString()
+      .slice(0, 10);
+  };
+
+  // Get minimum allowed date and time
+  const getMinimumDateTime = () => {
+    const minimumDate = new Date(Date.now() + 60 * 60 * 1000);
+    const offset = minimumDate.getTimezoneOffset();
+
+    return new Date(minimumDate.getTime() - offset * 60000)
+      .toISOString()
+      .slice(0, 16);
+  };
 
   // Fetch saved addresses
   useEffect(() => {
@@ -45,14 +73,68 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
     fetchAddresses();
   }, []);
 
+  // Calculate total price
   const totalPrice = cart.reduce(
     (total, food) => total + food.price * food.quantity,
     0
   );
 
+  // Get selected address
   const selectedAddress = addresses.find(
     (address) => address.id === selectedAddressId
   );
+
+  // Handle delivery type change
+  const handleDeliveryTypeChange = (type) => {
+    setDeliveryType(type);
+    setErrorMessage("");
+
+    if (type === "NOW") {
+      setScheduledDeliveryAt("");
+      setShowDateTimePicker(false);
+    }
+  };
+
+  // Open custom date/time picker
+  const openDateTimePicker = () => {
+    if (scheduledDeliveryAt) {
+      const [date, time] = scheduledDeliveryAt.split("T");
+
+      setDraftDate(date);
+      setDraftTime(time);
+    } else {
+      setDraftDate("");
+      setDraftTime("");
+    }
+
+    setErrorMessage("");
+    setShowDateTimePicker(true);
+  };
+
+  // Confirm date and time
+  const confirmDateTime = () => {
+    if (!draftDate || !draftTime) {
+      setErrorMessage("Please select both date and time.");
+      return;
+    }
+
+    const selectedDateTime = new Date(`${draftDate}T${draftTime}`);
+    const minimumDateTime = new Date(Date.now() + 60 * 60 * 1000);
+
+    if (
+      Number.isNaN(selectedDateTime.getTime()) ||
+      selectedDateTime < minimumDateTime
+    ) {
+      setErrorMessage(
+        "Please select a delivery time at least one hour in advance."
+      );
+      return;
+    }
+
+    setScheduledDeliveryAt(`${draftDate}T${draftTime}`);
+    setShowDateTimePicker(false);
+    setErrorMessage("");
+  };
 
   // Place order
   const handleSubmit = async (event) => {
@@ -63,12 +145,33 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
       return;
     }
 
+    if (deliveryType === "SCHEDULED") {
+      if (!scheduledDeliveryAt) {
+        setErrorMessage("Please select a delivery date and time.");
+        return;
+      }
+
+      const selectedTime = new Date(scheduledDeliveryAt);
+      const minimumTime = new Date(Date.now() + 60 * 60 * 1000);
+
+      if (
+        Number.isNaN(selectedTime.getTime()) ||
+        selectedTime < minimumTime
+      ) {
+        setErrorMessage(
+          "Please schedule delivery at least one hour in advance."
+        );
+        return;
+      }
+    }
+
     setLoading(true);
     setErrorMessage("");
 
     const orderData = {
       customerName: selectedAddress.fullName,
       mobileNumber: selectedAddress.mobileNumber,
+
       address: [
         selectedAddress.houseNumber,
         selectedAddress.street,
@@ -79,13 +182,22 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
       ]
         .filter(Boolean)
         .join(", "),
+
       paymentMethod,
+      deliveryType,
+
+      scheduledDeliveryAt:
+        deliveryType === "SCHEDULED"
+          ? scheduledDeliveryAt
+          : null,
+
       items: cart.map((food) => ({
         foodId: food.id,
         foodName: food.name,
         price: food.price,
         quantity: food.quantity,
       })),
+
       totalAmount: totalPrice,
     };
 
@@ -126,15 +238,35 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
             </p>
 
             <p>
-              <strong>Order Status:</strong> {placedOrder.orderStatus}
+              <strong>Order Status:</strong>{" "}
+              {placedOrder.orderStatus}
             </p>
 
             <p>
-              <strong>Payment Method:</strong> {placedOrder.paymentMethod}
+              <strong>Payment Method:</strong>{" "}
+              {placedOrder.paymentMethod}
             </p>
 
             <p>
-              <strong>Total Amount:</strong> ₹{placedOrder.totalAmount}
+              <strong>Delivery Type:</strong>{" "}
+              {placedOrder.deliveryType === "SCHEDULED"
+                ? "Scheduled Delivery"
+                : "Deliver Now"}
+            </p>
+
+            {placedOrder.deliveryType === "SCHEDULED" &&
+              placedOrder.scheduledDeliveryAt && (
+                <p>
+                  <strong>Scheduled Delivery:</strong>{" "}
+                  {new Date(
+                    placedOrder.scheduledDeliveryAt
+                  ).toLocaleString()}
+                </p>
+              )}
+
+            <p>
+              <strong>Total Amount:</strong>{" "}
+              ₹{placedOrder.totalAmount}
             </p>
           </div>
 
@@ -186,7 +318,9 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
           </div>
         ) : (
           <>
-            <label htmlFor="savedAddress">Select Delivery Address</label>
+            <label htmlFor="savedAddress">
+              Select Delivery Address
+            </label>
 
             <select
               id="savedAddress"
@@ -241,6 +375,132 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
         )}
       </div>
 
+      {/* Delivery Preference */}
+      <div className="delivery-form">
+        <h3>Delivery Preference</h3>
+
+        <div className="delivery-options">
+          <label className="delivery-option">
+            <input
+              type="radio"
+              name="deliveryType"
+              value="NOW"
+              checked={deliveryType === "NOW"}
+              onChange={() => handleDeliveryTypeChange("NOW")}
+            />
+
+            <span>Deliver Now</span>
+          </label>
+
+          <label className="delivery-option">
+            <input
+              type="radio"
+              name="deliveryType"
+              value="SCHEDULED"
+              checked={deliveryType === "SCHEDULED"}
+              onChange={() =>
+                handleDeliveryTypeChange("SCHEDULED")
+              }
+            />
+
+            <span>Schedule Delivery</span>
+          </label>
+        </div>
+
+        {deliveryType === "SCHEDULED" && (
+          <div className="scheduled-delivery-section">
+            <label>Select Delivery Date and Time</label>
+
+            <button
+              type="button"
+              className="datetime-select-button"
+              onClick={openDateTimePicker}
+            >
+              <span>
+                {scheduledDeliveryAt
+                  ? new Date(
+                      scheduledDeliveryAt
+                    ).toLocaleString()
+                  : "Choose date and time"}
+              </span>
+
+              <span>📅</span>
+            </button>
+
+            <p className="schedule-note">
+              Please schedule your delivery at least one hour
+              in advance.
+            </p>
+
+            {showDateTimePicker && (
+              <div className="datetime-modal-overlay">
+                <div
+                  className="datetime-modal"
+                  role="dialog"
+                  aria-modal="true"
+                  aria-labelledby="datetime-modal-title"
+                >
+                  <h3 id="datetime-modal-title">
+                    Schedule Your Delivery
+                  </h3>
+
+                  <p>
+                    Choose when you would like your food delivered.
+                  </p>
+
+                  <label htmlFor="deliveryDate">
+                    Select Date
+                  </label>
+
+                  <input
+                    id="deliveryDate"
+                    type="date"
+                    min={getTodayDate()}
+                    value={draftDate}
+                    onChange={(event) =>
+                      setDraftDate(event.target.value)
+                    }
+                  />
+
+                  <label htmlFor="deliveryTime">
+                    Select Time
+                  </label>
+
+                  <input
+                    id="deliveryTime"
+                    type="time"
+                    value={draftTime}
+                    onChange={(event) =>
+                      setDraftTime(event.target.value)
+                    }
+                  />
+
+                  <div className="datetime-modal-actions">
+                    <button
+                      type="button"
+                      className="datetime-cancel-button"
+                      onClick={() =>
+                        setShowDateTimePicker(false)
+                      }
+                    >
+                      Cancel
+                    </button>
+
+                    <button
+                      type="button"
+                      className="datetime-ok-button"
+                      onClick={confirmDateTime}
+                    >
+                      OK
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+      </div>
+
       {/* Payment and Order Form */}
       <form className="delivery-form" onSubmit={handleSubmit}>
         <h3>Payment Details</h3>
@@ -249,7 +509,9 @@ function Checkout({ cart, onBack, onOrderSuccess }) {
 
         <select
           value={paymentMethod}
-          onChange={(event) => setPaymentMethod(event.target.value)}
+          onChange={(event) =>
+            setPaymentMethod(event.target.value)
+          }
         >
           <option value="COD">Cash on Delivery</option>
         </select>

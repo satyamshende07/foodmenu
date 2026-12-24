@@ -65,6 +65,11 @@ public class Order {
 
     private LocalDateTime orderDate;
 
+    // Scheduled delivery details
+    private String deliveryType = "NOW"; // NOW or SCHEDULED
+
+    private LocalDateTime scheduledDeliveryAt;
+
     // Tracks whether the feedback invitation email was sent
     private Boolean feedbackEmailSent = false;
 }
