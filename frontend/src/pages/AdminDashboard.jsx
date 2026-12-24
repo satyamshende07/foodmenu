@@ -32,6 +32,7 @@ function AdminDashboard() {
   const navigate = useNavigate();
   const [activeSection, setActiveSection] = useState("dashboard");
   const [users, setUsers] = useState([]);
+  const [userRoleFilter, setUserRoleFilter] = useState("ALL");
   const [foods, setFoods] = useState([]);
   // Food Management States
 const [showFoodForm, setShowFoodForm] = useState(false);
@@ -730,6 +731,27 @@ const getPartnerRatingSummary = (partnerId) => {
   };
 };
 
+  // Role-wise User Management filters (case-insensitive for API consistency).
+  const userRoleTabs = [
+    { value: "ALL", label: "All Users" },
+    { value: "USER", label: "Customers" },
+    { value: "DELIVERY_PARTNER", label: "Delivery Partners" },
+    { value: "SUPPORT_AGENT", label: "Support Agents" },
+    { value: "ADMIN", label: "Admins" },
+  ];
+
+  const getUserRoleCount = (role) =>
+    role === "ALL"
+      ? users.length
+      : users.filter((user) => String(user.role || "").toUpperCase() === role).length;
+
+  const filteredUsers =
+    userRoleFilter === "ALL"
+      ? users
+      : users.filter(
+          (user) => String(user.role || "").toUpperCase() === userRoleFilter
+        );
+
   if (loading) {
     return <h2>Loading dashboard...</h2>;
   }
@@ -1338,47 +1360,83 @@ const getPartnerRatingSummary = (partnerId) => {
 
       {activeSection === "users" && (
         <>
-      {/* User Management */}
-      <div className="admin-section">
+          <div className="admin-section">
+            <h2>User Management</h2>
 
-        <h2>User Management</h2>
+            <div
+              className="user-role-tabs"
+              role="tablist"
+              aria-label="Filter users by role"
+              style={{
+                display: "flex",
+                flexWrap: "wrap",
+                gap: "10px",
+                margin: "20px 0",
+              }}
+            >
+              {userRoleTabs.map((tab) => {
+                const isActive = userRoleFilter === tab.value;
 
-        {users.length === 0 ? (
-          <p>No users available.</p>
-        ) : (
-          <div className="admin-table-scroll">
+                return (
+                  <button
+                    key={tab.value}
+                    type="button"
+                    role="tab"
+                    aria-selected={isActive}
+                    onClick={() => setUserRoleFilter(tab.value)}
+                    style={{
+                      padding: "10px 16px",
+                      borderRadius: "10px",
+                      border: isActive
+                        ? "1px solid #d9ad62"
+                        : "1px solid #514333",
+                      background: isActive ? "#6b4b2d" : "#29211c",
+                      color: isActive ? "#fff1d2" : "#e5d5bd",
+                      fontWeight: 600,
+                      cursor: "pointer",
+                    }}
+                  >
+                    {tab.label} ({getUserRoleCount(tab.value)})
+                  </button>
+                );
+              })}
+            </div>
 
-            <table>
+            {users.length === 0 ? (
+              <p>No users available.</p>
+            ) : filteredUsers.length === 0 ? (
+              <p>No accounts found for this role.</p>
+            ) : (
+              <div className="admin-table-scroll">
+                <table>
+                  <thead>
+                    <tr>
+                      <th>User ID</th>
+                      <th>Username</th>
+                      <th>Role</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {filteredUsers.map((user) => {
+                      const role = String(user.role || "UNKNOWN").toUpperCase();
 
-              <thead>
-                <tr>
-                  <th>User ID</th>
-                  <th>Username</th>
-                  <th>Role</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {users.map((user) => (
-                  <tr key={user.id}>
-                    <td>{user.id}</td>
-                    <td>{user.username}</td>
-                    <td>
-                      <span className={`user-role ${user.role.toLowerCase()}`}>
-                        {user.role}
-                      </span>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-
-            </table>
-
+                      return (
+                        <tr key={user.id}>
+                          <td>{user.id}</td>
+                          <td>{user.username || "N/A"}</td>
+                          <td>
+                            <span className={`user-role ${role.toLowerCase()}`}>
+                              {role}
+                            </span>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
           </div>
-        )}
-
-      </div>
-
         </>
       )}
 

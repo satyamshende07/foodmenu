@@ -84,7 +84,14 @@ public class SecurityConfig {
                         .requestMatchers("/addresses/**").hasRole("USER")
 
                         // Authentication
-                        .requestMatchers("/auth/login", "/auth/register").permitAll()
+                        .requestMatchers(
+                                "/auth/login",
+                                "/auth/register",
+                                "/auth/forgot-password",
+                                "/auth/verify-reset-otp",
+                                "/auth/reset-password"
+                        ).permitAll()
+
                         .requestMatchers("/auth/profile").authenticated()
 
                         // Public Food Menu
@@ -134,21 +141,21 @@ public class SecurityConfig {
                         .requestMatchers(HttpMethod.PUT, "/complaints/**")
                         .hasRole("ADMIN")
 
-                                // Users
-                                .requestMatchers(HttpMethod.GET, "/users")
-                                .hasRole("ADMIN")
+                        // Users
+                        .requestMatchers(HttpMethod.GET, "/users")
+                        .hasRole("ADMIN")
 
-// Create new support agent
-                                .requestMatchers(
-                                        HttpMethod.POST,
-                                        "/users/support-agents"
-                                ).hasRole("ADMIN")
+                        // Create new support agent
+                        .requestMatchers(
+                                HttpMethod.POST,
+                                "/users/support-agents"
+                        ).hasRole("ADMIN")
 
-// Assign existing user as support agent
-                                .requestMatchers(
-                                        HttpMethod.PUT,
-                                        "/users/*/role"
-                                ).hasRole("ADMIN")
+                        // Assign existing user as support agent
+                        .requestMatchers(
+                                HttpMethod.PUT,
+                                "/users/*/role"
+                        ).hasRole("ADMIN")
 
                         .requestMatchers("/users/availability/**")
                         .hasRole("DELIVERY_PARTNER")

@@ -1,7 +1,7 @@
 
 import "./App.css";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Routes, Route, useNavigate, Link, useLocation } from "react-router-dom";
 
 import Cart from "./components/Cart";
@@ -41,6 +41,35 @@ function App() {
     const [cart, setCart] = useState([]);
     const [showRegister, setShowRegister] = useState(false);
     const [showProfileMenu, setShowProfileMenu] = useState(false);
+    const profileMenuRef = useRef(null);
+
+    // Close the profile dropdown when clicking or tapping anywhere outside it.
+    useEffect(() => {
+        if (!showProfileMenu) return;
+
+        const handleOutsideClick = (event) => {
+            if (
+                profileMenuRef.current &&
+                !profileMenuRef.current.contains(event.target)
+            ) {
+                setShowProfileMenu(false);
+            }
+        };
+
+        const handleEscape = (event) => {
+            if (event.key === "Escape") {
+                setShowProfileMenu(false);
+            }
+        };
+
+        document.addEventListener("pointerdown", handleOutsideClick);
+        document.addEventListener("keydown", handleEscape);
+
+        return () => {
+            document.removeEventListener("pointerdown", handleOutsideClick);
+            document.removeEventListener("keydown", handleEscape);
+        };
+    }, [showProfileMenu]);
 
     const [orders, setOrders] = useState([]);
     const [ordersLoading, setOrdersLoading] = useState(true);
@@ -145,7 +174,7 @@ function App() {
                             {/* Profile */}
                             {isLoggedIn ? (
 
-                                <div className="profile-menu-container">
+                                <div className="profile-menu-container" ref={profileMenuRef}>
 
                                     <button
                                         className="profile-button"
@@ -153,7 +182,7 @@ function App() {
                                             setUserRole(
                                                 localStorage.getItem("role")
                                             );
-                                            setShowProfileMenu(!showProfileMenu);
+                                            setShowProfileMenu((previous) => !previous);
                                         }}
                                     >
                                         👤 Profile ▾

@@ -15,16 +15,22 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import com.example.foodmenu.dto.ChangePasswordRequestDTO;
-
+import com.example.foodmenu.dto.ForgotPasswordRequestDTO;
+import com.example.foodmenu.dto.VerifyOtpRequestDTO;
+import com.example.foodmenu.dto.ResetPasswordRequestDTO;
+import com.example.foodmenu.service.PasswordResetService;
+import jakarta.validation.Valid;
 
 @RestController
 @RequestMapping("/auth")
 public class AuthController {
 
     private final AuthService authService;
+    private final PasswordResetService passwordResetService;
 
-    public AuthController(AuthService authService) {
+    public AuthController(AuthService authService, PasswordResetService passwordResetService) {
         this.authService = authService;
+        this.passwordResetService = passwordResetService;
     }
 
     @PostMapping("/register")
@@ -70,6 +76,33 @@ public class AuthController {
         );
 
         return ResponseEntity.ok("Password changed successfully");
+    }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<String> forgotPassword(
+            @Valid @RequestBody ForgotPasswordRequestDTO request) {
+
+        return ResponseEntity.ok(
+                passwordResetService.forgotPassword(request)
+        );
+    }
+
+    @PostMapping("/verify-reset-otp")
+    public ResponseEntity<String> verifyResetOtp(
+            @Valid @RequestBody VerifyOtpRequestDTO request) {
+
+        return ResponseEntity.ok(
+                passwordResetService.verifyOtp(request)
+        );
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<String> resetPassword(
+            @Valid @RequestBody ResetPasswordRequestDTO request) {
+
+        return ResponseEntity.ok(
+                passwordResetService.resetPassword(request)
+        );
     }
 
 }
