@@ -54,7 +54,7 @@ public class PasswordResetService {
     }
 
     // STEP 1: Find user by username and send OTP to registered email
-    public String forgotPassword(ForgotPasswordRequestDTO request) {
+    public synchronized String forgotPassword(ForgotPasswordRequestDTO request) {
 
         String username = request.username().trim();
 
