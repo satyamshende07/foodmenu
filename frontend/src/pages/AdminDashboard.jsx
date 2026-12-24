@@ -38,6 +38,8 @@ function AdminDashboard() {
 const [showFoodForm, setShowFoodForm] = useState(false);
 const [editingFoodId, setEditingFoodId] = useState(null);
 const [savingFood, setSavingFood] = useState(false);
+const [selectedFoodCategory, setSelectedFoodCategory] = useState("");
+const [selectedFoodType, setSelectedFoodType] = useState("");
 
 const [foodData, setFoodData] = useState({
   name: "",
@@ -883,6 +885,41 @@ const getPartnerRatingSummary = (partnerId) => {
       {activeSection === "food" && (
         <>
 {/* Food Management */}
+<style>{`
+  .food-list-heading, .food-category-heading, .food-type-heading {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+  }
+  .food-list-heading { margin: 24px 0 18px; }
+  .food-list-heading h3, .food-category-heading h3, .food-type-heading h4 { margin: 0; }
+  .food-list-heading h3 { color: #f3eee7; }
+  .food-list-heading p { margin: 5px 0 0; color: #aaa29a; font-size: 13px; }
+  .food-total-count, .food-category-heading span, .food-type-heading span {
+    color: #e8c987; background: #382f2a; border: 1px solid #5b4938;
+    border-radius: 20px; padding: 5px 11px; font-size: 12px;
+    font-weight: 600; white-space: nowrap;
+  }
+  .food-category-tabs, .food-type-tabs { display: flex; gap: 10px; overflow-x: auto; padding: 5px 2px 13px;
+    scrollbar-width: thin; }
+  .food-category-tabs { border-bottom: 1px solid #493d35; margin-bottom: 18px; }
+  .food-category-tab, .food-type-tab { flex: 0 0 auto; border: 1px solid #5b4938; border-radius: 9px;
+    background: #211d1b; color: #d8cfc4; padding: 10px 16px; cursor: pointer; font-weight: 600; }
+  .food-category-tab.active, .food-type-tab.active { background: #873044; border-color: #a64a5e; color: #fff; }
+  .food-category-tab span, .food-type-tab span { margin-left: 8px; color: #e8c987; font-size: 12px; }
+  .food-category-panel { border: 1px solid #51443a; border-radius: 12px; padding: 18px;
+    margin: 12px 0; background: #211d1b; color: #f3eee7; }
+  .food-category-heading { padding-bottom: 13px; border-bottom: 1px solid #493d35; }
+  .food-category-heading h3 { color: #e8c987; }
+  .food-type-heading { margin-bottom: 9px; }
+  .food-type-heading h4 { color: #f3eee7; font-size: 14px; }
+  .food-empty-state { padding: 18px; color: #d0c6bb; background: #211d1b;
+    border: 1px solid #51443a; border-radius: 10px; }
+  @media (max-width: 640px) {
+    .food-category-panel { padding: 12px; }
+    .food-category-tab, .food-type-tab { padding: 9px 12px; }
+    .food-table-wrapper { overflow-x: auto; }
+    .food-table-wrapper table { min-width: 520px; }
+  }
+`}</style>
 <div className="admin-section">
   <div className="section-header">
     <h2>Food Management</h2>
@@ -969,50 +1006,106 @@ const getPartnerRatingSummary = (partnerId) => {
   )}
 
   <div className="food-management-list">
-    <h3>Existing Food Items</h3>
+    <div className="food-list-heading">
+      <div>
+        <h3>Food Items by Category</h3>
+        <p>Browse each category and its Vegetarian / Non-Vegetarian food groups.</p>
+      </div>
+      <span className="food-total-count">{foods.length} Items</span>
+    </div>
 
     {foods.length === 0 ? (
-      <p>No food items available.</p>
-    ) : (
-      <div className="food-table-wrapper">
-        <table>
-          <thead>
-            <tr>
-              <th>Name</th>
-              <th>Price</th>
-              <th>Category</th>
-              <th>Food Type</th>
-              <th>Preparation Time</th>
-              <th>Action</th>
-            </tr>
-          </thead>
+      <p className="food-empty-state">No food items available. Add your first food item above.</p>
+    ) : (() => {
+      const categoryGroups = foods.reduce((groups, food) => {
+        const category = String(food.category || "Uncategorized").trim() || "Uncategorized";
+        const foodType = String(food.foodType || "Other").trim() || "Other";
+        if (!groups[category]) groups[category] = {};
+        if (!groups[category][foodType]) groups[category][foodType] = [];
+        groups[category][foodType].push(food);
+        return groups;
+      }, {});
+      const categories = Object.entries(categoryGroups).sort(([a], [b]) => a.localeCompare(b));
+      const activeCategory = categories.find(([category]) => category === selectedFoodCategory) || categories[0];
+      const [categoryName, typeGroups] = activeCategory;
+      const typeEntries = Object.entries(typeGroups).sort(([a], [b]) => a.localeCompare(b));
+      const activeType = typeEntries.find(([type]) => type === selectedFoodType) || typeEntries[0];
+      const [typeName, activeItems] = activeType;
+      const categoryCount = Object.values(typeGroups).reduce((total, items) => total + items.length, 0);
 
-          <tbody>
-            {foods.map((food) => (
-              <tr key={food.id}>
-                <td>{food.name}</td>
-                <td>₹{food.price}</td>
-                <td>{food.category}</td>
-                <td>{food.foodType}</td>
-                <td>
-                  {food.preparationTime
-                    ? `${food.preparationTime} min`
-                    : "Not set"}
-                </td>
-                <td>
-                  <button
-                    type="button"
-                    onClick={() => handleEditFood(food)}
-                  >
-                    Edit
-                  </button>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </table>
-      </div>
-    )}
+      return (
+        <div className="food-category-browser">
+          <nav className="food-category-tabs" aria-label="Food categories">
+            {categories.map(([category, groups]) => {
+              const count = Object.values(groups).reduce((total, items) => total + items.length, 0);
+              const isActive = category === categoryName;
+              return (
+                <button
+                  type="button"
+                  key={category}
+                  className={`food-category-tab ${isActive ? "active" : ""}`}
+                  onClick={() => {
+                    setSelectedFoodCategory(category);
+                    setSelectedFoodType("");
+                  }}
+                >
+                  {category}<span>{count}</span>
+                </button>
+              );
+            })}
+          </nav>
+
+          <section className="food-category-panel">
+            <div className="food-category-heading">
+              <h3>{categoryName}</h3>
+              <span>{categoryCount} {categoryCount === 1 ? "item" : "items"}</span>
+            </div>
+
+            <nav className="food-type-tabs" aria-label={`${categoryName} food types`}>
+              {typeEntries.map(([foodType, items]) => (
+                <button
+                  type="button"
+                  key={foodType}
+                  className={`food-type-tab ${foodType === typeName ? "active" : ""}`}
+                  onClick={() => setSelectedFoodType(foodType)}
+                >
+                  {foodType}<span>{items.length}</span>
+                </button>
+              ))}
+            </nav>
+
+            <div className="food-table-wrapper">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Food Name</th>
+                    <th>Price</th>
+                    <th>Preparation Time</th>
+                    <th>Action</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activeItems
+                    .slice()
+                    .sort((a, b) => String(a.name || "").localeCompare(String(b.name || "")))
+                    .map((food) => (
+                      <tr key={food.id}>
+                        <td>{food.name}</td>
+                        <td>₹{food.price}</td>
+                        <td>{food.preparationTime ? `${food.preparationTime} min` : "Not set"}</td>
+                        <td>
+                          <button type="button" onClick={() => handleEditFood(food)}>Edit</button>
+                        </td>
+                      </tr>
+                    ))}
+                </tbody>
+              </table>
+            </div>
+          </section>
+        </div>
+      );
+    })()}
+
   </div>
 </div>
 
