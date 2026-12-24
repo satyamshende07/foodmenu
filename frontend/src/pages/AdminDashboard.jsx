@@ -47,6 +47,8 @@ const [foodData, setFoodData] = useState({
   preparationTime: ""
 });
   const [orders, setOrders] = useState([]);
+  const [orderSearch, setOrderSearch] = useState("");
+  const [orderDeliveryFilter, setOrderDeliveryFilter] = useState("ALL");
   const [feedback, setFeedback] = useState([]);
   const [deliveryPartnerRatings, setDeliveryPartnerRatings] = useState([]);
   const [complaints, setComplaints] = useState([]);
@@ -752,6 +754,33 @@ const getPartnerRatingSummary = (partnerId) => {
           (user) => String(user.role || "").toUpperCase() === userRoleFilter
         );
 
+  // Order Management search, delivery filter, and status groups
+  const orderSearchResults = orders.filter((order) => {
+    const search = orderSearch.trim().toLowerCase();
+    const matchesSearch =
+      !search ||
+      String(order.id || "").toLowerCase().includes(search) ||
+      String(order.customerName || "").toLowerCase().includes(search) ||
+      String(order.mobileNumber || "").toLowerCase().includes(search);
+
+    const deliveryType = String(order.deliveryType || "NOW").toUpperCase();
+    const matchesDeliveryType =
+      orderDeliveryFilter === "ALL" || deliveryType === orderDeliveryFilter;
+
+    return matchesSearch && matchesDeliveryType;
+  });
+
+  const getOrdersByStatus = (statuses) =>
+    orderSearchResults.filter((order) =>
+      statuses.includes(String(order.orderStatus || "PENDING").toUpperCase())
+    );
+
+  const pendingOrders = getOrdersByStatus(["PENDING"]);
+  const preparingOrders = getOrdersByStatus(["CONFIRMED", "PREPARING"]);
+  const outForDeliveryOrders = getOrdersByStatus(["OUT_FOR_DELIVERY"]);
+  const completedOrders = getOrdersByStatus(["DELIVERED"]);
+  const cancelledOrders = getOrdersByStatus(["CANCELLED"]);
+
   if (loading) {
     return <h2>Loading dashboard...</h2>;
   }
@@ -1131,140 +1160,257 @@ const getPartnerRatingSummary = (partnerId) => {
       )}
 
       {activeSection === "orders" && (
-        <>
-      {/* Order Management */}
-      <div className="admin-section">
-
-        <h2>Order Management</h2>
-
-        {orders.length === 0 ? (
-          <p>No orders available.</p>
-        ) : (
-          <div className="admin-table-scroll">
-
-            <table>
-
-              <thead>
-                <tr>
-                  <th>Order ID</th>
-                  <th>Customer</th>
-                  <th>Food Items</th>
-                  <th>Total Amount</th>
-                  <th>Payment</th>
-                  <th>Order Date</th>
-                  <th>Status</th>
-                  <th>Delivery Partner</th>
-                </tr>
-              </thead>
-
-              <tbody>
-                {orders.map((order) => (
-                  <tr key={order.id}>
-
-                    <td>{order.id}</td>
-
-                    <td>
-                      <strong>{order.customerName}</strong>
-                      <br />
-                      {order.mobileNumber}
-                    </td>
-
-                    <td>
-                      {order.items?.map((item, index) => (
-                        <div key={index}>
-                          {item.foodName} × {item.quantity}
-                        </div>
-                      ))}
-                    </td>
-
-                    <td>₹{order.totalAmount}</td>
-
-                    <td>{order.paymentMethod}</td>
-
-                    <td>
-                      {order.orderDate
-                        ? new Date(order.orderDate).toLocaleString()
-                        : "N/A"}
-                    </td>
-
-                    <td>
-                      <select
-                        className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
-                        value={order.orderStatus || "PENDING"}
-                        onChange={(event) =>
-                          handleOrderStatusChange(
-                            order.id,
-                            event.target.value
-                          )
-                        }
-                      >
-                        <option value="PENDING">Pending</option>
-                        <option value="CONFIRMED">Confirmed</option>
-                        <option value="PREPARING">Preparing</option>
-                        <option value="OUT_FOR_DELIVERY">
-                          Out for Delivery
-                        </option>
-                        <option value="DELIVERED">Delivered</option>
-                        <option value="CANCELLED">Cancelled</option>
-                      </select>
-                    </td>
-
-                    {/* Delivery Partner Assignment */}
-                    <td className="partner-assignment-cell">
-
-                      <select
-                        className="delivery-partner-select"
-                        value={order.deliveryPartnerId || ""}
-                        disabled={
-                          Boolean(assigningOrder[order.id]) ||
-                          deliveryPartners.length === 0 ||
-                          ["DELIVERED", "CANCELLED"].includes(order.orderStatus)
-                        }
-                        onChange={(event) =>
-                          handleAssignDeliveryPartner(
-                            order.id,
-                            event.target.value
-                          )
-                        }
-                      >
-                        <option value="">
-                          Select Partner
-                        </option>
-
-                        {deliveryPartners.map((partner) => (
-                          <option
-                            key={partner.id}
-                            value={partner.id}
-                          >
-                            {partner.username}
-                          </option>
-                        ))}
-                      </select>
-
-                      {assigningOrder[order.id] && (
-                        <small>Assigning...</small>
-                      )}
-
-                      {order.deliveryPartnerName && (
-                        <small className="assigned-partner-name">
-                          Assigned: {order.deliveryPartnerName}
-                        </small>
-                      )}
-
-                    </td>
-
-                  </tr>
-                ))}
-              </tbody>
-
-            </table>
-
+        <div className="admin-section order-management-section">
+          <div className="order-management-heading">
+            <div>
+              <h2>Order Management</h2>
+              <p>Manage, track and organize customer orders.</p>
+            </div>
+            <button
+              type="button"
+              className="refresh-orders-button"
+              onClick={fetchAdminData}
+            >
+              ↻ Refresh Orders
+            </button>
           </div>
-        )}
 
-      </div>
+          {/* Order Summary */}
+          <div className="order-summary-cards">
+            <div className="order-summary-card">
+              <span>Total Orders</span>
+              <h3>{orders.length}</h3>
+            </div>
+            <div className="order-summary-card pending-summary">
+              <span>Pending</span>
+              <h3>{orders.filter((order) => (order.orderStatus || "PENDING").toUpperCase() === "PENDING").length}</h3>
+            </div>
+            <div className="order-summary-card preparing-summary">
+              <span>Confirmed / Preparing</span>
+              <h3>{orders.filter((order) => ["CONFIRMED", "PREPARING"].includes((order.orderStatus || "").toUpperCase())).length}</h3>
+            </div>
+            <div className="order-summary-card delivery-summary">
+              <span>Out for Delivery</span>
+              <h3>{orders.filter((order) => (order.orderStatus || "").toUpperCase() === "OUT_FOR_DELIVERY").length}</h3>
+            </div>
+            <div className="order-summary-card completed-summary">
+              <span>Delivered</span>
+              <h3>{orders.filter((order) => (order.orderStatus || "").toUpperCase() === "DELIVERED").length}</h3>
+            </div>
+          </div>
 
-        </>
+          {/* Search and Delivery Filter */}
+          <div className="order-filter-toolbar">
+            <input
+              type="search"
+              placeholder="Search by order ID, customer name or mobile..."
+              value={orderSearch}
+              onChange={(event) => setOrderSearch(event.target.value)}
+              aria-label="Search orders"
+            />
+            <select
+              value={orderDeliveryFilter}
+              onChange={(event) => setOrderDeliveryFilter(event.target.value)}
+              aria-label="Filter orders by delivery type"
+            >
+              <option value="ALL">All Delivery Types</option>
+              <option value="NOW">Deliver Now</option>
+              <option value="SCHEDULED">Scheduled Delivery</option>
+            </select>
+          </div>
+
+          {/* Orders grouped by their current status */}
+          {[
+            {
+              title: "Pending Orders",
+              description: "Orders waiting for admin processing.",
+              orders: pendingOrders,
+              className: "pending-order-group",
+              icon: "🕒",
+            },
+            {
+              title: "Confirmed & Preparing",
+              description: "Orders accepted and being prepared.",
+              orders: preparingOrders,
+              className: "preparing-order-group",
+              icon: "🍳",
+            },
+            {
+              title: "Out for Delivery",
+              description: "Orders currently with delivery partners.",
+              orders: outForDeliveryOrders,
+              className: "delivery-order-group",
+              icon: "🛵",
+            },
+            {
+              title: "Completed Orders",
+              description: "Successfully delivered orders.",
+              orders: completedOrders,
+              className: "completed-order-group",
+              icon: "✅",
+            },
+            {
+              title: "Cancelled Orders",
+              description: "Orders cancelled by customers or administration.",
+              orders: cancelledOrders,
+              className: "cancelled-order-group",
+              icon: "❌",
+            },
+          ].map((group) => (
+            <details
+              key={group.title}
+              className={`order-group ${group.className}`}
+              open={group.title === "Pending Orders"}
+            >
+              <summary className="order-group-header">
+                <div>
+                  <h3>
+                    {group.icon} {group.title}
+                    <span className="order-group-count">{group.orders.length}</span>
+                  </h3>
+                  <p>{group.description}</p>
+                </div>
+                <span className="order-group-arrow">⌄</span>
+              </summary>
+
+              <div className="admin-table-scroll">
+                {group.orders.length === 0 ? (
+                  <p className="empty-orders-message">No orders in this section.</p>
+                ) : (
+                  <table className="managed-orders-table">
+                    <thead>
+                      <tr>
+                        <th>Order ID</th>
+                        <th>Customer</th>
+                        <th>Food Items</th>
+                        <th>Amount</th>
+                        <th>Payment</th>
+                        <th>Delivery Details</th>
+                        <th>Order Date</th>
+                        <th>Status</th>
+                        <th>Delivery Partner</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {group.orders.map((order) => {
+                        const isScheduled = String(order.deliveryType || "NOW").toUpperCase() === "SCHEDULED";
+                        const scheduledTime = order.scheduledDeliveryAt
+  ? new Date(order.scheduledDeliveryAt).toLocaleString("en-IN", {
+      timeZone: "Asia/Kolkata",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      hour12: true,
+    })
+  : "Not specified";
+                        const scheduledTimeReached =
+                          !isScheduled ||
+                          (order.scheduledDeliveryAt &&
+                            new Date(order.scheduledDeliveryAt).getTime() <= Date.now());
+
+                        return (
+                          <tr key={order.id}>
+                            <td><strong>{order.id}</strong></td>
+                            <td>
+                              <strong>{order.customerName}</strong>
+                              <br />
+                              <small>{order.mobileNumber}</small>
+                            </td>
+                            <td>
+                              {order.items?.map((item, index) => (
+                                <div key={`${order.id}-${index}`}>
+                                  {item.foodName} × {item.quantity}
+                                </div>
+                              ))}
+                            </td>
+                            <td><strong>₹{order.totalAmount}</strong></td>
+                            <td>
+                              {order.paymentMethod || "N/A"}
+                              <br />
+                              <small>{order.paymentStatus || "PENDING"}</small>
+                            </td>
+                            <td>
+                              <span className={`delivery-type-label ${isScheduled ? "scheduled-label" : "now-label"}`}>
+                                {isScheduled ? "Scheduled" : "Deliver Now"}
+                              </span>
+                              {isScheduled && (
+                                <small className="scheduled-order-time">{scheduledTime}</small>
+                              )}
+                            </td>
+                            <td>
+  {order.orderDate
+    ? new Date(order.orderDate).toLocaleString("en-IN", {
+        timeZone: "Asia/Kolkata",
+        day: "2-digit",
+        month: "2-digit",
+        year: "numeric",
+        hour: "2-digit",
+        minute: "2-digit",
+        hour12: true,
+      })
+    : "N/A"}
+</td>
+                            <td>
+                              <select
+                                className={`order-status ${(order.orderStatus || "PENDING").toLowerCase()}`}
+                                value={order.orderStatus || "PENDING"}
+                                onChange={(event) => handleOrderStatusChange(order.id, event.target.value)}
+                              >
+                                <option value="PENDING">Pending</option>
+                                <option value="CONFIRMED">Confirmed</option>
+                                <option value="PREPARING">Preparing</option>
+                                <option value="OUT_FOR_DELIVERY">Out for Delivery</option>
+                                <option value="DELIVERED">Delivered</option>
+                                <option value="CANCELLED">Cancelled</option>
+                              </select>
+                            </td>
+                            <td className="partner-assignment-cell">
+                              <select
+                                className="delivery-partner-select"
+                                value={order.deliveryPartnerId || ""}
+                                disabled={
+                                  Boolean(assigningOrder[order.id]) ||
+                                  deliveryPartners.length === 0 ||
+                                  !scheduledTimeReached ||
+                                  ["DELIVERED", "CANCELLED"].includes((order.orderStatus || "").toUpperCase())
+                                }
+                                onChange={(event) => handleAssignDeliveryPartner(order.id, event.target.value)}
+                              >
+                                <option value="">Select Partner</option>
+                                {deliveryPartners.map((partner) => (
+                                  <option key={partner.id} value={partner.id}>
+                                    {partner.username}
+                                  </option>
+                                ))}
+                              </select>
+                              {isScheduled && !scheduledTimeReached && (
+                                <small className="scheduled-order-time">Available at scheduled time</small>
+                              )}
+                              {assigningOrder[order.id] && <small>Assigning...</small>}
+                              {order.deliveryPartnerName && (
+                                <small className="assigned-partner-name">
+                                  Assigned: {order.deliveryPartnerName}
+                                </small>
+                              )}
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                )}
+              </div>
+            </details>
+          ))}
+
+          {orderSearchResults.length === 0 && (
+            <p className="empty-orders-message">
+              No orders match your search or selected delivery filter.
+            </p>
+          )}
+        </div>
       )}
 
       {activeSection === "feedback" && (
